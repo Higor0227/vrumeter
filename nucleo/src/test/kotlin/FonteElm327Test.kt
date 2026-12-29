@@ -26,11 +26,11 @@ class FonteElm327Test {
     private val permitidos = Comando.entries.map { it.texto }.toSet()
 
     private fun rodar(
-        segundos: Int, atrasoMs: Long = 55, pedacos: Int = 1, aceitos: Set<Pid> = Pid.entries.toSet() - Pid.OLEO,
+        segundos: Int, atrasoMs: Long = 55, pedacos: Int = 1, aceitos: Set<Pid> = Pid.entries.toSet() - Pid.OLEO, doisModulos: Boolean = false,
         desvio: TestScope.(String, Int) -> Reacao? = { _, _ -> null }, verificar: (Rodada) -> Unit,
     ) = runTest {
         val relogio = Relogio { currentTime }
-        val adaptador = AdaptadorFalso(relogio, atrasoMs, pedacos, aceitos) { c, n -> desvio(c, n) }
+        val adaptador = AdaptadorFalso(relogio, atrasoMs, pedacos, aceitos, doisModulos) { c, n -> desvio(c, n) }
         val diario = Diario(relogio, 1_000_000)
         val fonte = FonteElm327(adaptador, relogio, diario)
         val lidas = mutableListOf<Leitura>()
@@ -58,6 +58,14 @@ class FonteElm327Test {
         assertEquals(1, r.adaptador.ligacoes)
         assertEquals(listOf("ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0", "0100", "0120", "0140"), r.adaptador.recebidos.take(9))
         assertFalse("015C" in r.adaptador.recebidos)
+    }
+
+    @Test fun `dois modulos, a carga nunca fica zerada com o motor girando`() = rodar(60, aceitos = Pid.entries.toSet(), doisModulos = true) { r ->
+        val partida = r.de(Pid.RPM).first { it.valor > 0 }.instanteMs
+        val cargas = r.de(Pid.CARGA).filter { it.instanteMs > partida + 1_000 }
+        assertTrue(cargas.size > 30 && cargas.all { it.valor > 5 }, "${cargas.map { it.valor }}")
+        assertTrue(r.de(Pid.OLEO).isNotEmpty())
+        assertTrue(r.d.falhas.isEmpty())
     }
 
     @Test fun `resposta em pedacos da os mesmos valores`() = rodar(40, pedacos = 7) { r ->

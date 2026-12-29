@@ -23,7 +23,12 @@ class RespostaElm(val linhas: List<String>, val falha: Falha?) {
     /** Se há alguma linha de dados para esta pergunta, e não para outra. */
     fun responde(comando: Comando): Boolean = linhas.any { it.replace(" ", "").startsWith("41" + comando.texto.drop(2)) }
 
-    fun valor(pid: Pid): Double? = dados(pid.codigo, pid.bytes).firstOrNull()?.let { pid.converter(it[0], it.getOrElse(1) { 0 }) }
+    /**
+     * No 208, dois módulos respondem à carga, em ordem que se alterna, e um deles informa sempre
+     * zero. Vale a maior. Nos outros PIDs repetidos os dois concordam, e vale o primeiro.
+     */
+    fun valor(pid: Pid): Double? = dados(pid.codigo, pid.bytes).map { pid.converter(it[0], it.getOrElse(1) { 0 }) }
+        .let { if (pid == Pid.CARGA) it.maxOrNull() else it.firstOrNull() }
 
     /** Códigos aceitos no bloco que começa em [base], somando todos os módulos, ou null se não houve resposta. */
     fun suporte(base: Int): Set<Int>? = dados(base, 4).takeIf { it.isNotEmpty() }?.flatMapTo(sortedSetOf()) { b ->

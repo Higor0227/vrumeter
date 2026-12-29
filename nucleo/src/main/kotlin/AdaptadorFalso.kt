@@ -29,6 +29,8 @@ class AdaptadorFalso(
     private val atrasoMs: Long = 55,
     private val pedacos: Int = 1,
     private val aceitos: Set<Pid> = Pid.entries.toSet() - Pid.OLEO,
+    /** Como no 208: outro módulo também responde a alguns PIDs, em ordem alternada e sempre com carga zero. */
+    private val doisModulos: Boolean = false,
     /** Recebe o comando e quantas vezes ele já veio, contando esta. Null mantém o normal. */
     private val desvio: (String, Int) -> Reacao? = { _, _ -> null },
 ) : Conector {
@@ -103,7 +105,10 @@ class AdaptadorFalso(
             val pid = aceitos.firstOrNull { it.codigo == codigo } ?: return "NO DATA"
             codificar(pid, valorAgora(pid))
         }
-        return (listOf(0x41, codigo) + bytes).joinToString(if (espacos) " " else "") { "%02X".format(it) }
+        fun linha(b: List<Int>) = (listOf(0x41, codigo) + b).joinToString(if (espacos) " " else "") { "%02X".format(it) }
+        if (!doisModulos || codigo !in setOf(0x04, 0x05, 0x0C, 0x0D, 0x42)) return linha(bytes)
+        val linhas = listOf(linha(bytes), linha(if (codigo == 0x04) listOf(0) else bytes))
+        return (if (recebidos.count { it == texto } % 2 == 0) linhas else linhas.reversed()).joinToString("\r")
     }
 
     private fun suporte(base: Int): List<Int> {

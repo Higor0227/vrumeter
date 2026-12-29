@@ -143,4 +143,33 @@ class AnalisesTest {
         val fraco = resumir(trajetoDeExemplo(Variacao(soproMaxKpa = 80.0)), 1)
         assertTrue(assertNotNull(fraco.picoTurbo).valor < resumir(exemplo, 1).picoTurbo!!.valor - 0.15)
     }
+
+    /** Pedal com repouso de 8%, como no 208, lido a cada 400 ms, e a pressão subindo meio segundo depois. */
+    private fun pisada(pedal: (Long) -> Double) = (0L..12_000 step 100).flatMap { t ->
+        listOfNotNull(
+            if (t == 0L) Leitura(Pid.ATMOSFERICA, 100.0, t) else null,
+            if (t % 400 == 0L) Leitura(Pid.PEDAL, pedal(t), t) else null,
+            Leitura(Pid.RPM, 2_000.0, t),
+            Leitura(Pid.COLETOR, if (t < 4_000) 40.0 else (40.0 + (t - 4_000) * 0.1).coerceAtMost(170.0), t),
+        )
+    }
+
+    @Test fun `pisada conta a partir do repouso do pedal`() {
+        val r = respostaTurbo(pisada { if (it < 4_000) 8.0 else 48.0 })
+        assertEquals(1, r.eventos.size)
+        assertTrue(r.eventos.single().tempoS in 0.9..1.6, "${r.eventos}")
+    }
+
+    @Test fun `pisada gradual nao vira tempo do turbo`() {
+        val r = respostaTurbo(pisada { (8.0 + (it - 3_000) * 0.012).coerceIn(8.0, 48.0) })
+        assertEquals(0, r.eventos.size + r.descartadasPorTaxa)
+    }
+
+    @Test fun `carga zero com motor girando vira falta de leitura`() {
+        val l = listOf(
+            Leitura(Pid.CARGA, 0.0, 0), Leitura(Pid.RPM, 900.0, 100), Leitura(Pid.CARGA, 0.0, 200), Leitura(Pid.CARGA, 40.0, 300),
+            Leitura(Pid.RPM, 0.0, 400), Leitura(Pid.CARGA, 0.0, 500),
+        )
+        assertEquals(listOf(0L, 300L, 500L), semCargaFalsa(l).filter { it.pid == Pid.CARGA }.map { it.instanteMs })
+    }
 }
