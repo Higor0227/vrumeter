@@ -34,7 +34,7 @@ class SimulacaoTest {
         }
     }
 
-    @Test fun `dura cerca de dez minutos`() = assertTrue(trajeto.last().t in 540.0..660.0, "${trajeto.last().t}")
+    @Test fun `dura cerca de dez minutos, mais a espera desligado`() = assertTrue(trajeto.last().t in 690.0..790.0, "${trajeto.last().t}")
 
     @Test fun `valores ficam em faixas plausiveis`() {
         assertTrue(trajeto.maxOf { it[Pid.RPM] } in 5_500.0..6_500.0)
