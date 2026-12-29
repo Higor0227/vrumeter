@@ -1,0 +1,7 @@
+<resources>
+    <style name="Tema.Vrumeter" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/fundo</item>
+        <item name="android:windowSplashScreenBackground">@color/fundo</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_v</item>
+    </style>
+</resources>
