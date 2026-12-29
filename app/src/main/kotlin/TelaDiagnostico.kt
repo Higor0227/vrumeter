@@ -55,6 +55,12 @@ private val Pid.nomeCurto: String
         Pid.VOLTAGEM -> "Voltagem"
         Pid.OLEO -> "Óleo"
         Pid.ATMOSFERICA -> "Atmosférica"
+        Pid.CONSUMO -> "Consumo"
+        Pid.MISTURA_CURTA -> "Mistura, curta"
+        Pid.MISTURA_LONGA -> "Mistura, longa"
+        Pid.TANQUE -> "Tanque"
+        Pid.AR_EXTERNO -> "Ar externo"
+        Pid.CATALISADOR -> "Catalisador"
     }
 
 @Composable

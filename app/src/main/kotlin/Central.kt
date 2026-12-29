@@ -67,11 +67,17 @@ class Central(private val app: Application) {
     val limites: StateFlow<Limites> = ajustes.limites
     fun mudarLimites(l: Limites) = ajustes.salvar(l)
 
+    val precoLitro: StateFlow<Double> = ajustes.preco
+    fun mudarPreco(v: Double) = ajustes.salvarPreco(v)
+    /** Aparelho cuja conexão abre a leitura sozinha. */
+    val gatilho: StateFlow<Origem.Adaptador?> = ajustes.gatilho
+    fun mudarGatilho(g: Origem.Adaptador?) = ajustes.salvarGatilho(g)
+
     /** Só a parte de simulação da interface usa isto; o resto fala com [Telemetria]. */
     val simulador = FonteSimulada(relogio)
     private val diario = Diario(relogio)
     private val arquivoDiario = ArquivoDiario(app.filesDir)
-    val repositorio = Repositorio(Banco.abrir(app).trajetos(), { ligacao.value.fonte.simulada }, relogio)
+    val repositorio = Repositorio(Banco.abrir(app).trajetos(), { ligacao.value.fonte.simulada }, relogio, { ajustes.preco.value })
     private val gravador = Gravador(repositorio, ligado = ajustes.gravacao)
 
     /** Uma fonte escolhida e a telemetria que a acompanha. Trocar de fonte cria outra, com painel vazio. */
@@ -104,12 +110,14 @@ class Central(private val app: Application) {
 
     private val recuperacao = escopo.launch {
         repositorio.recuperar()
-        // Uma vez só: até a 0.3.0 os resumos do carro contavam cargas zeradas pelo outro módulo.
-        if (!ajustes.resumosRefeitos) { repositorio.refazerResumos(); ajustes.resumosRefeitos = true }
+        // Uma vez por versão das contas: os trajetos antigos ganham o que passou a ser calculado.
+        if (ajustes.contas < CONTAS) { repositorio.refazerResumos(); ajustes.contas = CONTAS }
     }
     private var trabalho: Job? = null
     private var encerramento: Job? = null
     @Volatile private var visivel = false
+    /** Até quando esperar o carro responder sem ninguém olhando. */
+    @Volatile private var esperaSozinhoAteMs = 0L
 
     @Synchronized
     fun aoAbrirTela() {
@@ -122,6 +130,21 @@ class Central(private val app: Application) {
     }
 
     fun aoFecharTela() { visivel = false }
+
+    /**
+     * O aparelho escolhido conectou. Só vale com um adaptador de verdade e a gravação ligada:
+     * sem isso não haveria o que fazer com a tela fechada.
+     */
+    @Synchronized
+    fun aoConectarAparelho(endereco: String) {
+        if (gatilho.value?.endereco != endereco || ligacao.value.origem !is Origem.Adaptador || !gravacaoLigada.value) return
+        esperaSozinhoAteMs = relogio.agoraMs() + 5 * 60_000
+        if (trabalho?.isActive != true) {
+            val anterior = encerramento
+            trabalho = escopo.launch { anterior?.join(); executar() }
+        }
+        _segundoPlano.value = ServicoTelemetria.iniciar(app)
+    }
 
     /** Fecha o trajeto da fonte atual antes de passar para a outra, para uma nunca entrar no trajeto da outra. */
     @Synchronized
@@ -161,7 +184,7 @@ class Central(private val app: Application) {
             delay(1_000)
             gravador.tique(relogio.agoraMs())
             withContext(Dispatchers.IO) { guardarDiario() }
-            if (visivel || gravandoDesdeMs.value != null) ociosoDesde = relogio.agoraMs()
+            if (visivel || gravandoDesdeMs.value != null || relogio.agoraMs() < esperaSozinhoAteMs) ociosoDesde = relogio.agoraMs()
             // Fora da tela e sem trajeto não há por que gastar bateria.
             if (relogio.agoraMs() - ociosoDesde > 60_000) { encerrar(); break }
         }
@@ -170,6 +193,7 @@ class Central(private val app: Application) {
     /** Fecha o trajeto, para a leitura e tira o serviço do ar. */
     @Synchronized
     fun encerrar() {
+        esperaSozinhoAteMs = 0
         val atual = trabalho
         trabalho = null
         app.stopService(Intent(app, ServicoTelemetria::class.java))
@@ -184,9 +208,9 @@ class Central(private val app: Application) {
         val agora = System.currentTimeMillis()
         val nota = "Trajeto de exemplo. As diferenças entre eles são inventadas."
         val exemplos = listOf(
-            Triple(Combustivel.ETANOL, "antes", Variacao()),
+            Triple(Combustivel.GASOLINA, "antes", Variacao()),
             Triple(Combustivel.GASOLINA, "antes", Variacao(soproMaxKpa = 98.0, ambienteC = 33.0)),
-            Triple(Combustivel.ETANOL, "depois", Variacao(soproMaxKpa = 116.0, ambienteC = 25.0, tauSoproS = 0.45)),
+            Triple(Combustivel.GASOLINA, "depois", Variacao(soproMaxKpa = 116.0, ambienteC = 25.0, tauSoproS = 0.45)),
         )
         exemplos.forEachIndexed { i, (combustivel, etiqueta, variacao) ->
             val inicio = agora - (exemplos.size - i) * 3_600_000L
@@ -198,6 +222,9 @@ class Central(private val app: Application) {
     }
 }
 
+/** Subir quando [br.vrumeter.nucleo.resumir] passar a calcular algo novo. */
+private const val CONTAS = 2
+
 private class Ajustes(contexto: Context) {
     private val prefs = contexto.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
     private val _limites = MutableStateFlow(ler())
@@ -207,9 +234,22 @@ private class Ajustes(contexto: Context) {
         get() = prefs.getBoolean("gravacao", true)
         set(v) = prefs.edit { putBoolean("gravacao", v) }
 
-    var resumosRefeitos: Boolean
-        get() = prefs.getBoolean("resumosRefeitos", false)
-        set(v) = prefs.edit { putBoolean("resumosRefeitos", v) }
+    var contas: Int
+        get() = prefs.getInt("contas", 0)
+        set(v) = prefs.edit { putInt("contas", v) }
+
+    private val _preco = MutableStateFlow(prefs.getFloat("precoLitro", 6f).toDouble())
+    val preco: StateFlow<Double> = _preco.asStateFlow()
+    fun salvarPreco(v: Double) { prefs.edit { putFloat("precoLitro", v.toFloat()) }; _preco.value = v }
+
+    private val _gatilho = MutableStateFlow(
+        prefs.getString("gatilho", null)?.let { Origem.Adaptador(it, prefs.getString("gatilhoNome", null) ?: "Aparelho") },
+    )
+    val gatilho: StateFlow<Origem.Adaptador?> = _gatilho.asStateFlow()
+    fun salvarGatilho(g: Origem.Adaptador?) {
+        prefs.edit { putString("gatilho", g?.endereco); putString("gatilhoNome", g?.nome) }
+        _gatilho.value = g
+    }
 
     val origem: Origem
         get() = when (val o = prefs.getString("origem", null)) {
@@ -228,6 +268,7 @@ private class Ajustes(contexto: Context) {
         fun v(chave: String, padrao: Double) = prefs.getFloat(chave, padrao.toFloat()).toDouble()
         return p.copy(
             aguaIdealC = v("aguaIdeal", p.aguaIdealC), aguaQuenteC = v("aguaQuente", p.aguaQuenteC),
+            oleoProntoC = v("oleoPronto", p.oleoProntoC),
             arQuenteC = v("arQuente", p.arQuenteC), voltagemBaixa = v("voltagemBaixa", p.voltagemBaixa),
             voltagemAlta = v("voltagemAlta", p.voltagemAlta), giroAlerta = v("giroAlerta", p.giroAlerta),
         )
@@ -236,6 +277,7 @@ private class Ajustes(contexto: Context) {
     fun salvar(l: Limites) {
         prefs.edit {
             putFloat("aguaIdeal", l.aguaIdealC.toFloat()); putFloat("aguaQuente", l.aguaQuenteC.toFloat())
+            putFloat("oleoPronto", l.oleoProntoC.toFloat())
             putFloat("arQuente", l.arQuenteC.toFloat()); putFloat("voltagemBaixa", l.voltagemBaixa.toFloat())
             putFloat("voltagemAlta", l.voltagemAlta.toFloat()); putFloat("giroAlerta", l.giroAlerta.toFloat())
         }

@@ -12,9 +12,14 @@ data class Painel(
     val picoTurbo: Ponto? = null,
     val faixaAgua: Faixa? = null,
     val faixaAr: Faixa? = null,
-    /** Quando a água chegou à faixa ideal, tendo sido vista fria neste trajeto. */
+    /** Água e óleo já quentes o bastante para exigir do motor. Null sem leitura da água. */
+    val pronto: Boolean? = null,
+    /** Quando ficou [pronto], tendo sido visto frio neste trajeto. */
     val aquecidoEmMs: Long? = null,
     val ultimoGiroMs: Long? = null,
+    /** Somados desde a partida, ou desde que o app abriu. Null enquanto o carro não informou. */
+    val distanciaKm: Double? = null,
+    val litros: Double? = null,
     val histTurbo: List<Ponto> = emptyList(),
     val histRpm: List<Ponto> = emptyList(),
     val histAcelerador: List<Ponto> = emptyList(),
@@ -44,7 +49,10 @@ data class Painel(
             Pid.COLETOR -> comUltima.comTurbo(nova)
             Pid.RPM -> comUltima.copy(histRpm = comUltima.histRpm.mais(nova))
             comUltima.pidAcelerador -> comUltima.copy(histAcelerador = comUltima.histAcelerador.mais(nova))
-            Pid.AGUA -> comUltima.comAgua(nova, limites)
+            Pid.AGUA -> comUltima.copy(faixaAgua = classificar(nova.valor, limites.aguaIdealC, limites.aguaQuenteC, faixaAgua)).comPronto(nova.instanteMs, limites)
+            Pid.OLEO -> comUltima.comPronto(nova.instanteMs, limites)
+            Pid.VELOCIDADE -> comUltima.copy(distanciaKm = (base.distanciaKm ?: 0.0) + porHora(ultimas[Pid.VELOCIDADE], nova))
+            Pid.CONSUMO -> comUltima.copy(litros = (base.litros ?: 0.0) + porHora(ultimas[Pid.CONSUMO], nova))
             Pid.AR_ADMISSAO -> comUltima.copy(
                 faixaAr = classificar(nova.valor, limites.arIdealC, limites.arQuenteC, faixaAr),
             )
@@ -52,7 +60,7 @@ data class Painel(
         }
     }
 
-    private fun novoTrajeto() = copy(picoTurbo = null, aquecidoEmMs = null)
+    private fun novoTrajeto() = copy(picoTurbo = null, aquecidoEmMs = null, distanciaKm = null, litros = null)
 
     private fun comTurbo(nova: Leitura): Painel {
         val ponto = Ponto(nova.instanteMs, turboBar(nova.valor, referencia))
@@ -66,10 +74,12 @@ data class Painel(
         )
     }
 
-    private fun comAgua(nova: Leitura, limites: Limites): Painel {
-        val faixa = classificar(nova.valor, limites.aguaIdealC, limites.aguaQuenteC, faixaAgua)
-        val aqueceu = faixaAgua == Faixa.FRIO && faixa == Faixa.IDEAL
-        return copy(faixaAgua = faixa, aquecidoEmMs = if (aqueceu) nova.instanteMs else aquecidoEmMs)
+    private fun comPronto(agoraMs: Long, limites: Limites): Painel {
+        val agua = faixaAgua ?: return this
+        // Sem óleo informado, vale só a água.
+        val piso = if (pronto == true) limites.oleoProntoC - 2 else limites.oleoProntoC
+        val agora = agua != Faixa.FRIO && (ultimas[Pid.OLEO]?.let { it.valor >= piso } ?: true)
+        return copy(pronto = agora, aquecidoEmMs = if (pronto == false && agora) agoraMs else aquecidoEmMs)
     }
 
     private fun List<Ponto>.mais(nova: Leitura) = mais(Ponto(nova.instanteMs, nova.valor))

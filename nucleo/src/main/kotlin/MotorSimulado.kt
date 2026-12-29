@@ -159,6 +159,13 @@ class MotorSimulado(private val fases: List<Fase> = TRAJETO_SIMULADO, private va
             Pid.AR_ADMISSAO -> ar
             Pid.OLEO -> agua - 5
             Pid.AVANCO -> if (rpm < 1_300) 10.0 else (32 - 26 * cargaRelativa + (rpm - 2_000) / 500).coerceIn(-5.0, 38.0)
+            // Sem pedal e com giro alto, a injeção corta: é quando o gasto zera de verdade.
+            Pid.CONSUMO -> if (rpm == 0.0 || (pedal < 0.02 && rpm > 1_500)) 0.0 else 0.35 + potenciaW() / (CV_POR_LITRO_HORA * 735.5)
+            Pid.MISTURA_CURTA -> if (rpm == 0.0) 0.0 else 2.5 * sin(tempoS * 0.7)
+            Pid.MISTURA_LONGA -> 1.6
+            Pid.TANQUE -> 62.0 - tempoS / 300
+            Pid.AR_EXTERNO -> variacao.ambienteC
+            Pid.CATALISADOR -> 60 + 640 * fracao(tempoS, 0.0, 120.0) * (0.7 + 0.3 * cargaRelativa)
             Pid.VOLTAGEM -> if (rpm < 400) 12.4 else 14.1 + 0.15 * sin(tempoS / 13) - 0.3 * pedal
         },
     )

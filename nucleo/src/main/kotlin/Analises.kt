@@ -128,12 +128,17 @@ fun respostaTurbo(leituras: List<Leitura>): RespostaTurbo {
 
 // ---------- Calor na admissão ----------
 
-data class SeriesCalor(val ar: List<Ponto>, val turbo: List<Ponto>, val avanco: List<Ponto>)
+data class SeriesCalor(val ar: List<Ponto>, val turbo: List<Ponto>, val avanco: List<Ponto>, val externo: List<Ponto> = emptyList()) {
+    /** Quanto o ar da admissão passou do ar de fora, em média. O resto é calor do dia. */
+    val acimaDoExternoC: Double?
+        get() = if (ar.isEmpty() || externo.isEmpty()) null else ar.map { it.valor }.average() - externo.map { it.valor }.average()
+}
 
 fun seriesCalor(leituras: List<Leitura>) = SeriesCalor(
     ar = leituras.filter { it.pid == Pid.AR_ADMISSAO }.map { Ponto(it.instanteMs, it.valor) },
     turbo = quadros(leituras, Pid.COLETOR).mapNotNull { q -> q.turbo?.let { Ponto(q.instanteMs, it) } },
     avanco = leituras.filter { it.pid == Pid.AVANCO }.map { Ponto(it.instanteMs, it.valor) },
+    externo = leituras.filter { it.pid == Pid.AR_EXTERNO }.map { Ponto(it.instanteMs, it.valor) },
 )
 
 /** Reduz a série guardando o menor e o maior de cada faixa de tempo, para nenhum pico sumir do gráfico. */

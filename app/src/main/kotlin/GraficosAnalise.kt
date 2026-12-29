@@ -259,7 +259,9 @@ fun TelaCalor(analise: AnaliseDoTrajeto) {
     Column(Modifier.fillMaxSize()) {
         Titulo(
             "CALOR NA ADMISSÃO",
-            "Trajeto de ${analise.trajeto.data}. Arraste para ler um instante. Mudar junto não prova que um causa o outro.",
+            "Trajeto de ${analise.trajeto.data}. Arraste para ler um instante. " + (s.acimaDoExternoC?.let {
+                "Em média, o ar da admissão ficou ${inteiro(it)} °C acima do ar de fora (${inteiro(s.externo.map { p -> p.valor }.average())} °C)."
+            } ?: "Mudar junto não prova que um causa o outro."),
         )
         Row(Modifier.weight(1f).padding(top = 4.dp), Arrangement.spacedBy(12.dp)) {
             Column(

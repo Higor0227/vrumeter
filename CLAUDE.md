@@ -7,6 +7,7 @@ Telemetria de motor via OBD2 para Android (Peugeot 208 T200). Falar com o usuár
 - Etapa 2 (gravação, trajetos, telas 4 a 9, ajustes): pronta.
 - Etapa 3 (ELM327, diagnóstico, log): pronta. Lida no 208 real em 29/12/2026, com o clone V1.5: cerca de 15 leituras/s, sem falhas.
 - Etapa 4 (ajustes com log do carro): carga conferida no segundo trajeto do carro. O início da pisada foi corrigido com ele (0.5.2).
+- 0.6.0: consumo, "pode pisar", replay, saúde, recordes, imagens, HUD e início sozinho. As leituras novas (06, 07, 2F, 3C, 46, 5E) ainda não foram conferidas no carro.
 - Parar ao fim de cada etapa e esperar ok. Nunca dizer que funciona no 208 antes do teste no carro.
 
 ## Build
@@ -40,4 +41,11 @@ Telemetria de motor via OBD2 para Android (Peugeot 208 T200). Falar com o usuár
 - `quadros()` junta grandezas rápidas pela leitura mais próxima, no máximo a 0,5 s. Carga atrasada distorce o mapa.
 - Resposta do turbo não calcula com incerteza acima de ±0,4 s. O pedal é lido em ciclos alternados por causa disso.
 - Análises e ajustes abrem também com o carro andando, para uso do carona (decisão do usuário). Não recriar o bloqueio.
+- O usuário só usa gasolina: trajeto do carro já nasce GASOLINA e não há escolha na tela.
+- Leituras novas entram com intervalo próprio (`Prioridade.intervaloMs`), no máximo uma lenta por ciclo, para não atrasar giro e pressão.
+- Consumo só vale com 80% do trajeto coberto e marcha lenta plausível; senão fica nulo. Potência é estimativa (3,3 cv por L/h, carga de 60% ou mais).
+- `Medidas` fica gravada no trajeto. Mudou a conta: subir `CONTAS` em `Central.kt`, e os antigos são refeitos na abertura.
+- Replay não é `FonteDeDados`: roda numa cópia do painel, para nunca entrar na gravação.
+- Saúde compara com o costume do próprio carro (mediana), após 5 trajetos. Recordes não premiam velocidade.
+- Início sozinho dispara pela central multimídia (ACL_CONNECTED): o adaptador espera ser chamado e não serve de gatilho.
 - Repositório público: nada de dado pessoal, log do carro ou APK. PR e merge a cada implementação.

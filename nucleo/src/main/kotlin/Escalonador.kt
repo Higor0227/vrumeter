@@ -7,7 +7,7 @@ package br.vrumeter.nucleo
 class Escalonador(aceitos: Set<Pid>) {
     private val altas = aceitos.filter { it.prioridade == Prioridade.ALTA }
     private val medias: List<Pid>
-    private val lentas = aceitos.filter { it.prioridade == Prioridade.BAIXA || it.prioridade == Prioridade.RARA }
+    private val lentas = aceitos.filter { it.prioridade.intervaloMs != null }
     private val ultima = mutableMapOf<Pid, Long>()
     private val fila = ArrayDeque<Pid>()
     private var vezMedia = 0
@@ -33,10 +33,12 @@ class Escalonador(aceitos: Set<Pid>) {
         fila += altas
         if (medias.isNotEmpty()) fila += medias[vezMedia++ % medias.size]
         // No máximo uma lenta por ciclo, a mais atrasada, para não furar o ritmo das rápidas.
-        lentas.filter { agoraMs - (ultima[it] ?: Long.MIN_VALUE / 2) >= intervalo(it) }
-            .minByOrNull { ultima[it] ?: Long.MIN_VALUE / 2 }
+        lentas.filter { agoraMs - (ultima[it] ?: Long.MIN_VALUE / 2) >= it.prioridade.intervaloMs!! }
+            .maxByOrNull { atraso(it, agoraMs) }
             ?.let { fila += it }
     }
 
-    private fun intervalo(pid: Pid): Long = if (pid.prioridade == Prioridade.RARA) 10_000 else 3_000
+    /** Quantos intervalos já se passaram desde a última leitura. */
+    private fun atraso(pid: Pid, agoraMs: Long): Double =
+        ultima[pid]?.let { (agoraMs - it).toDouble() / pid.prioridade.intervaloMs!! } ?: Double.MAX_VALUE
 }

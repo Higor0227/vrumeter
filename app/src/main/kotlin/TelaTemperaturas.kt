@@ -44,10 +44,12 @@ fun TelaTemperaturas(painel: Painel, agoraMs: Long, limites: Limites) {
                 Instrumento(
                     "AR DA ADMISSÃO", "°C", painel.ultimas[Pid.AR_ADMISSAO], agoraMs, numero, painel.faixaAr.texto(), painel.faixaAr.cor(),
                     0.0..80.0, limites.arIdealC, limites.arQuenteC, coluna,
+                    nota = painel.ultimas[Pid.AR_EXTERNO]?.takeUnless { it.velha(agoraMs) }?.let { "FORA ${inteiro(it.valor)} °C" },
                 )
             }
             if (oleo) {
-                Instrumento("ÓLEO", "°C", painel.ultimas[Pid.OLEO], agoraMs, numero, "", Cores.Texto, 20.0..150.0, null, null, coluna)
+                val oleoPronto = (painel.ultimas[Pid.OLEO]?.valor ?: 0.0) >= limites.oleoProntoC
+                Instrumento("ÓLEO", "°C", painel.ultimas[Pid.OLEO], agoraMs, numero, if (oleoPronto) "PRONTO" else "FRIO", if (oleoPronto) Cores.Bom else Cores.Vacuo, 20.0..150.0, limites.oleoProntoC, null, coluna)
             }
             if (painel.existe(Pid.VOLTAGEM)) {
                 val (texto, cor) = when {
@@ -69,11 +71,14 @@ fun TelaTemperaturas(painel: Painel, agoraMs: Long, limites: Limites) {
 @Composable
 private fun EstadoDoMotor(painel: Painel, agoraMs: Long) {
     val leitura = painel.ultimas[Pid.AGUA]
+    val oleo = painel.ultimas[Pid.OLEO]
     val (texto, cor) = when {
         leitura == null || leitura.velha(agoraMs) -> "SEM LEITURA RECENTE DA ÁGUA" to Cores.Velho
         painel.faixaAgua == Faixa.QUENTE -> "ÁGUA MUITO QUENTE" to Cores.Alerta
-        painel.faixaAgua == Faixa.IDEAL -> "MOTOR AQUECIDO" to Cores.Bom
-        else -> "MOTOR FRIO, AQUECENDO" to Cores.Vacuo
+        oleo != null && oleo.velha(agoraMs) -> "SEM LEITURA RECENTE DO ÓLEO" to Cores.Velho
+        painel.pronto == true -> "PODE PISAR" to Cores.Bom
+        painel.faixaAgua == Faixa.IDEAL -> "ÓLEO AINDA FRIO, VÁ LEVE" to Cores.Vacuo
+        else -> "MOTOR FRIO, VÁ LEVE" to Cores.Vacuo
     }
     Box(Modifier.fillMaxWidth(), Alignment.CenterStart) { Rotulo(texto, 40.dp, cor = cor) }
 }
@@ -89,7 +94,7 @@ private fun Faixa?.cor() = when (this) {
 @Composable
 private fun Instrumento(
     nome: String, unidade: String, leitura: Leitura?, agoraMs: Long, numero: Dp, estado: String, cor: Color,
-    escala: ClosedFloatingPointRange<Double>, ideal: Double?, alto: Double?, modifier: Modifier, casas: Int = 0,
+    escala: ClosedFloatingPointRange<Double>, ideal: Double?, alto: Double?, modifier: Modifier, casas: Int = 0, nota: String? = null,
 ) {
     val velha = leitura?.velha(agoraMs) ?: true
     Column(modifier) {
@@ -110,5 +115,6 @@ private fun Instrumento(
         }
         if (leitura != null && velha) Idade(leitura, agoraMs)
         else Rotulo(if (leitura == null) SEM_LEITURA else estado, 32.dp, Modifier.padding(top = 4.dp), cor)
+        if (nota != null) Rotulo(nota, 20.dp)
     }
 }

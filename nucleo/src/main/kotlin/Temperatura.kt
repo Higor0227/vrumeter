@@ -8,6 +8,8 @@ data class Limites(
     val aguaQuenteC: Double = 108.0,
     val arIdealC: Double = 15.0,
     val arQuenteC: Double = 60.0,
+    /** O óleo esquenta mais devagar que a água e é ele que libera o motor. */
+    val oleoProntoC: Double = 75.0,
     val voltagemBaixa: Double = 11.8,
     val voltagemAlta: Double = 15.2,
     val giroAlerta: Double = 6_200.0,
