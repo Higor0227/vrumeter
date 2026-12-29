@@ -20,8 +20,10 @@ import br.vrumeter.nucleo.Ponto
 import br.vrumeter.nucleo.Relogio
 import br.vrumeter.nucleo.Resumo
 import br.vrumeter.nucleo.resumir
+import br.vrumeter.nucleo.semCargaFalsa
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 enum class Combustivel(val rotulo: String) { ETANOL("ETANOL"), GASOLINA("GASOLINA"), MISTURA("MISTURA") }
@@ -175,7 +177,12 @@ class Repositorio(private val dao: TrajetoDao, private val simulada: () -> Boole
     suspend fun trajeto(id: Long): Trajeto? = dao.trajeto(id)
 
     suspend fun leituras(id: Long): List<Leitura> =
-        dao.amostras(id).mapNotNull { a -> PidPorCodigo[a.pid]?.let { Leitura(it, a.valor, a.instanteMs) } }
+        semCargaFalsa(dao.amostras(id).mapNotNull { a -> PidPorCodigo[a.pid]?.let { Leitura(it, a.valor, a.instanteMs) } })
+
+    /** Recalcula os resumos do carro. As leituras guardadas não mudam. */
+    suspend fun refazerResumos() {
+        for (t in dao.fechados().first()) if (!t.simulado) t.duracaoMs?.let { fechar(t.id, it, t.interrompido) }
+    }
 
     suspend fun mudarCombustivel(id: Long, c: Combustivel?) = dao.mudarCombustivel(id, c)
     suspend fun mudarTextos(id: Long, etiqueta: String, observacoes: String) = dao.mudarTextos(id, etiqueta.trim(), observacoes.trim())

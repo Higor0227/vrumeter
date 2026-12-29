@@ -28,6 +28,7 @@ import br.vrumeter.nucleo.FonteSimulada
 import br.vrumeter.nucleo.Gravador
 import br.vrumeter.nucleo.Limites
 import br.vrumeter.nucleo.Painel
+import br.vrumeter.nucleo.Pid
 import br.vrumeter.nucleo.Relogio
 import br.vrumeter.nucleo.Telemetria
 import br.vrumeter.nucleo.Variacao
@@ -79,7 +80,7 @@ class Central(private val app: Application) {
     private fun ligar(o: Origem): Ligacao {
         val fonte = when (o) {
             Origem.Simulacao -> simulador
-            Origem.Teste -> FonteElm327(AdaptadorFalso(relogio, pedacos = 3), relogio, diario, simulada = true)
+            Origem.Teste -> FonteElm327(AdaptadorFalso(relogio, pedacos = 3, aceitos = Pid.entries.toSet(), doisModulos = true), relogio, diario, simulada = true)
             is Origem.Adaptador -> FonteElm327(ConectorBluetooth(app, o.endereco), relogio, diario)
         }
         return Ligacao(o, fonte, Telemetria(fonte, { limites.value }, gravador::receber))
@@ -99,7 +100,11 @@ class Central(private val app: Application) {
     /** Falso quando o Android não deixou o serviço iniciar: só grava com o app aberto. */
     val segundoPlano: StateFlow<Boolean> = _segundoPlano.asStateFlow()
 
-    private val recuperacao = escopo.launch { repositorio.recuperar() }
+    private val recuperacao = escopo.launch {
+        repositorio.recuperar()
+        // Uma vez só: até a 0.3.0 os resumos do carro contavam cargas zeradas pelo outro módulo.
+        if (!ajustes.resumosRefeitos) { repositorio.refazerResumos(); ajustes.resumosRefeitos = true }
+    }
     private var trabalho: Job? = null
     private var encerramento: Job? = null
     @Volatile private var visivel = false
@@ -195,6 +200,10 @@ private class Ajustes(contexto: Context) {
     private val prefs = contexto.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
     private val _limites = MutableStateFlow(ler())
     val limites: StateFlow<Limites> = _limites.asStateFlow()
+
+    var resumosRefeitos: Boolean
+        get() = prefs.getBoolean("resumosRefeitos", false)
+        set(v) = prefs.edit { putBoolean("resumosRefeitos", v) }
 
     val origem: Origem
         get() = when (val o = prefs.getString("origem", null)) {

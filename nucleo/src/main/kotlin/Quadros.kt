@@ -10,6 +10,18 @@ fun referenciaInicial(leituras: List<Leitura>): Referencia =
     leituras.firstOrNull { it.pid == Pid.ATMOSFERICA && it.valor in 50.0..110.0 }
         ?.let { Referencia(it.valor, OrigemReferencia.MEDIDA) } ?: Referencia.PADRAO
 
+/**
+ * Tira a carga zero lida com o motor girando. Até a versão 0.3.0 ela era gravada quando o módulo
+ * que não mede carga respondia primeiro. Sem leitura é mais honesto que zero.
+ */
+fun semCargaFalsa(leituras: List<Leitura>): List<Leitura> {
+    var girando = false
+    return leituras.filter { l ->
+        if (l.pid == Pid.RPM) girando = l.valor > 0
+        !(l.pid == Pid.CARGA && l.valor == 0.0 && girando)
+    }
+}
+
 /** Foto do motor no instante de uma leitura, com o que os outros PIDs marcavam por perto. */
 class Quadro(
     val instanteMs: Long,

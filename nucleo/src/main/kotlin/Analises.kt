@@ -83,8 +83,9 @@ data class RespostaTurbo(
 const val INCERTEZA_MAXIMA_S = 0.4
 
 /**
- * Procura pisadas de menos de 40% para mais de 60%, mantidas, e mede até 80% da maior
- * pressão dos 4 s seguintes. Os dois instantes só são conhecidos dentro do intervalo
+ * Procura pisadas rápidas e mantidas, contadas a partir do repouso do pedal, e mede até 80% da
+ * maior pressão dos 4 s seguintes. O repouso não é zero: no 208 o pedal solto marca 7,8%, e com
+ * 48% a carga já chega a 100%. Os dois instantes só são conhecidos dentro do intervalo
  * entre duas leituras, e daí sai a incerteza.
  */
 fun respostaTurbo(leituras: List<Leitura>): RespostaTurbo {
@@ -93,16 +94,18 @@ fun respostaTurbo(leituras: List<Leitura>): RespostaTurbo {
     val pedal = leituras.filter { it.pid == acelerador }
     val pressao = quadros(leituras, Pid.COLETOR).filter { it.turbo != null }
     val intervalo = pedal.zipWithNext { a, b -> b.instanteMs - a.instanteMs }.sorted().let { it.getOrNull(it.size / 2) }
+    val repouso = pedal.minOf { it.valor }
     val eventos = mutableListOf<Resposta>()
     var descartadas = 0
     var solto: Leitura? = null
     for ((i, p) in pedal.withIndex()) {
-        if (p.valor < 40) { solto = p; continue }
+        if (p.valor < repouso + 10) { solto = p; continue }
         val antes = solto ?: continue
-        if (p.valor < 60) continue
+        if (p.valor < repouso + 25) continue
         solto = null
-        if (p.instanteMs - antes.instanteMs > 3_000) continue
-        val fim = pedal.drop(i).takeWhile { it.valor >= 50 }.last().instanteMs.coerceAtMost(p.instanteMs + 4_000)
+        // Pisada gradual mediria o pé do motorista, não o turbo. Uma leitura no meio do curso é normal.
+        if (p.instanteMs - antes.instanteMs > 2.5 * intervalo!!) continue
+        val fim = pedal.drop(i).takeWhile { it.valor >= repouso + 20 }.last().instanteMs.coerceAtMost(p.instanteMs + 4_000)
         if (fim - p.instanteMs < 1_000) continue
         val janela = pressao.filter { it.instanteMs in antes.instanteMs..fim }
         val inicio = pressao.lastOrNull { it.instanteMs <= antes.instanteMs } ?: janela.firstOrNull() ?: continue

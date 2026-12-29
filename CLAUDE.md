@@ -5,8 +5,8 @@ Telemetria de motor via OBD2 para Android (Peugeot 208 T200). Falar com o usuár
 ## Estado
 - Etapa 1 (simulador, ícone, telas 1 a 3): pronta.
 - Etapa 2 (gravação, trajetos, telas 4 a 9, ajustes): pronta.
-- Etapa 3 (ELM327, diagnóstico, log): pronta com adaptador falso. Falta o adaptador real e o carro.
-- Próxima: 4 ajustes com log do carro.
+- Etapa 3 (ELM327, diagnóstico, log): pronta. Lida no 208 real em 29/12/2026, com o clone V1.5: cerca de 15 leituras/s, sem falhas.
+- Etapa 4 (ajustes com log do carro): primeira rodada feita. As correções ainda precisam ser conferidas no carro.
 - Parar ao fim de cada etapa e esperar ok. Nunca dizer que funciona no 208 antes do teste no carro.
 
 ## Build
@@ -24,6 +24,8 @@ Telemetria de motor via OBD2 para Android (Peugeot 208 T200). Falar com o usuár
 
 ## Decisões
 - Somente leitura no carro: `Comando` é um enum com 6 AT de configuração e PIDs do modo 01, e `Canal` só aceita esse tipo. `ComandoTest` prova a recusa do resto. Nunca acrescentar outro modo.
+- No 208, dois módulos respondem a 04, 05, 0C, 0D e 42, em ordem alternada. O outro informa carga sempre 0: vale a maior. `semCargaFalsa` limpa os trajetos antigos na leitura, sem alterar o banco.
+- No 208, o pedal solto marca 7,8% e 48% já dá carga 100%: pisada se mede a partir do repouso.
 - Só `ConectorBluetooth` escreve no socket. `AdaptadorFalso` imita o ELM327 nos testes e no app (ADAPTADOR DE TESTE, conta como simulado).
 - Um comando por vez até o ">". Após tempo esgotado ou resposta de outro PID, descarta até haver silêncio: resposta atrasada nunca vira valor.
 - Carro mudo (NO DATA, UNABLE TO CONNECT) mantém o Bluetooth e volta a procurar. Adaptador mudo ou queda reconecta em 1, 2, 4, 8, 16, 30 s.
