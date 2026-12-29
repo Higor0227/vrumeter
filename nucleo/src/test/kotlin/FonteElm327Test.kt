@@ -128,12 +128,13 @@ class FonteElm327Test {
 
     @Test fun `resposta atrasada nunca vira valor de outro pid`() = rodar(60, desvio = { c, n ->
         // Passa do tempo limite: a resposta do giro chega quando a pergunta ja e outra.
-        if (c == "010C" && n % 40 == 0) Reacao.Texto("410C1AF8", 2_450) else null
+        if (c == "010C" && n % 40 == 0) Reacao.ForaDeHora("410C1AF8", 2_330) else null
     }) { r ->
         assertTrue((r.d.falhas[Falha.SEM_RESPOSTA] ?: 0) >= 2, "${r.d.falhas}")
         assertTrue(r.de(Pid.ATMOSFERICA).all { it.valor == 94.0 })
         assertTrue(r.de(Pid.COLETOR).all { it.valor in 20.0..215.0 })
         assertTrue(r.de(Pid.RPM).none { it.valor == 1726.0 })
+        assertTrue((r.d.falhas[Falha.ILEGIVEL] ?: 0) >= 1, "o caso fora de hora precisa mesmo acontecer: ${r.d.falhas}")
         assertEquals(1, r.adaptador.ligacoes)
     }
 

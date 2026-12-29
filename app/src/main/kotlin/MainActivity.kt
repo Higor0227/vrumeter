@@ -46,6 +46,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -57,6 +58,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import br.vrumeter.nucleo.Alerta
+import br.vrumeter.nucleo.Etapa
 import br.vrumeter.nucleo.alertas
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -111,6 +113,7 @@ private const val AVISO_AQUECIDO_MS = 10_000L
 private fun Instrumentos(central: Central) {
     val painel by central.painel.collectAsStateWithLifecycle()
     val fase by central.simulador.fase.collectAsStateWithLifecycle()
+    val diagnostico by central.diagnostico.collectAsStateWithLifecycle()
     val contexto = LocalContext.current
     val limites by central.limites.collectAsStateWithLifecycle()
     val gravandoDesde by central.gravandoDesdeMs.collectAsStateWithLifecycle()
@@ -129,6 +132,7 @@ private fun Instrumentos(central: Central) {
     Sons(alertas, aqueceuAgora)
 
     var analisando by rememberSaveable { mutableStateOf(false) }
+    var secao by rememberSaveable { mutableStateOf(Secao.TRAJETOS) }
     val analises = viewModel<AnalisesViewModel>()
     var exportando by rememberSaveable { mutableStateOf<Long?>(null) }
     val destino = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
@@ -165,10 +169,16 @@ private fun Instrumentos(central: Central) {
             }
             // Com aviso na barra, o selo encolhe para os dois caberem.
             val comAviso = alertas.isNotEmpty() || aqueceuAgora
-            if (painel.simulada) Selo(if (comAviso) null else fase, central.simulador::pularTrecho)
+            val d = diagnostico
+            if (d == null) Selo("SIMULADO", Cores.Pressao, fase.takeUnless { comAviso }, "Pular para o próximo trecho", central.simulador::pularTrecho)
+            else Selo(
+                if (painel.simulada) "SIMULADO" else "OBD2", if (painel.simulada) Cores.Pressao else Cores.Rotulo,
+                // Sem leitura, a situação aparece mesmo com alerta: os números na tela podem estar parados.
+                d.etapa.rotulo.takeIf { d.etapa != Etapa.LENDO }, "Abrir o diagnóstico",
+            ) { secao = Secao.DIAGNOSTICO; analisando = true }
         }
         if (analisando) Box(Modifier.weight(1f)) {
-            AreaAnalises(central, analises, painel.simulada, exportar) { contexto.startActivity(paginaDePermissoes(contexto)) }
+            AreaAnalises(central, analises, painel.simulada, agoraMs, secao, { secao = it }, exportar) { contexto.startActivity(paginaDePermissoes(contexto)) }
         } else HorizontalPager(paginas, Modifier.weight(1f)) { pagina ->
             when (pagina) {
                 0 -> TelaTurbo(painel, agoraMs, limites)
@@ -179,12 +189,12 @@ private fun Instrumentos(central: Central) {
     }
 }
 
-/** Tocar no selo adianta a simulação até o próximo trecho. */
+/** Diz de onde vêm os dados e, se for o caso, em que situação. */
 @Composable
-private fun Selo(fase: String?, aoTocar: () -> Unit) {
-    Box(Modifier.fillMaxHeight().clickable(onClickLabel = "Pular para o próximo trecho", onClick = aoTocar), Alignment.Center) {
-        Row(Modifier.border(2.dp, Cores.Pressao).padding(horizontal = 10.dp, vertical = 3.dp)) {
-            Rotulo("SIMULADO", 20.dp, cor = Cores.Pressao)
+private fun Selo(titulo: String, cor: Color, fase: String?, acao: String, aoTocar: () -> Unit) {
+    Box(Modifier.fillMaxHeight().clickable(onClickLabel = acao, onClick = aoTocar), Alignment.Center) {
+        Row(Modifier.border(2.dp, cor).padding(horizontal = 10.dp, vertical = 3.dp)) {
+            Rotulo(titulo, 20.dp, cor = cor)
             if (fase != null) Rotulo(" · $fase", 20.dp)
         }
     }

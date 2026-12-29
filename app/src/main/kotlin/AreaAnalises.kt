@@ -15,9 +15,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -26,20 +23,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-private enum class Secao(val rotulo: String) {
-    TRAJETOS("TRAJETOS"), MAPA("MAPA"), CVT("CVT"), RESPOSTA("RESPOSTA"), CALOR("CALOR"), COMPARAR("COMPARAR"), AJUSTES("AJUSTES")
+enum class Secao(val rotulo: String) {
+    TRAJETOS("TRAJETOS"), MAPA("MAPA"), CVT("CVT"), RESPOSTA("RESPOSTA"), CALOR("CALOR"), COMPARAR("COMPARAR"), AJUSTES("AJUSTES"),
+    DIAGNOSTICO("DIAGNÓSTICO")
 }
 
 @Composable
 fun AreaAnalises(
-    central: Central, modelo: AnalisesViewModel, simulada: Boolean, aoExportar: (Trajeto) -> Unit, aoPermitir: () -> Unit,
+    central: Central, modelo: AnalisesViewModel, simulada: Boolean, agoraMs: Long, secao: Secao,
+    aoMudar: (Secao) -> Unit, aoExportar: (Trajeto) -> Unit, aoPermitir: () -> Unit,
 ) {
-    var secao by rememberSaveable { mutableStateOf(Secao.TRAJETOS) }
     Row(Modifier.fillMaxSize()) {
-        Column(Modifier.width(132.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
+        Column(Modifier.width(140.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
             for (s in Secao.entries) Box(
-                Modifier.fillMaxWidth().height(48.dp).background(if (s == secao) Cores.Trilho else Cores.Fundo)
-                    .semantics { selected = s == secao }.clickable(role = Role.Tab) { secao = s }.padding(start = 20.dp),
+                Modifier.fillMaxWidth().height(44.dp).background(if (s == secao) Cores.Trilho else Cores.Fundo)
+                    .semantics { selected = s == secao }.clickable(role = Role.Tab) { aoMudar(s) }.padding(start = 20.dp),
                 Alignment.CenterStart,
             ) { Rotulo(s.rotulo, 18.dp, cor = if (s == secao) Cores.Pressao else Cores.Texto) }
         }
@@ -60,6 +58,7 @@ fun AreaAnalises(
                     val segundoPlano by central.segundoPlano.collectAsStateWithLifecycle()
                     TelaAjustes(limites, segundoPlano, central::mudarLimites, aoPermitir)
                 }
+                Secao.DIAGNOSTICO -> TelaDiagnostico(central, agoraMs, aoPermitir)
                 Secao.CVT, Secao.RESPOSTA, Secao.CALOR -> {
                     val trajetos by modelo.trajetos.collectAsStateWithLifecycle()
                     val analise by modelo.analise.collectAsStateWithLifecycle()

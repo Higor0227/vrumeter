@@ -51,6 +51,14 @@ class GravadorTest {
         assertEquals(1, memoria.fins.size)
     }
 
+    @Test fun `depois de encerrar nada da fonte anterior entra no proximo trajeto`() = runTest {
+        gravador.receber(Leitura(Pid.COLETOR, 50.0, 1_000))
+        gravador.encerrar()
+        rpm(900.0, 2_000)
+        gravador.tique(2_100)
+        assertEquals(listOf(Pid.RPM), memoria.trajetos.single().map { it.pid })
+    }
+
     @Test fun `se o app morrer perde no maximo o ultimo segundo e uma leitura`() = runTest {
         for (t in 0L..60_000 step 60) {
             rpm(2_000.0, t)

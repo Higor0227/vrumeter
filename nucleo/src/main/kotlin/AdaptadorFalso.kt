@@ -13,6 +13,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 sealed interface Reacao {
     /** Troca o corpo da resposta, ainda terminando com ">". */
     class Texto(val corpo: String, val atrasoMs: Long? = null) : Reacao
+    /** Emudece e entrega esta resposta depois, já fora de hora. */
+    class ForaDeHora(val corpo: String, val atrasoMs: Long) : Reacao
     data object Silencio : Reacao
     data object Queda : Reacao
 }
@@ -63,6 +65,7 @@ class AdaptadorFalso(
                 var espera = atrasoMs
                 val corpo = when (reacao) {
                     Reacao.Silencio -> return
+                    is Reacao.ForaDeHora -> { launch { delay(reacao.atrasoMs); saida.send("${reacao.corpo}${fim()}${fim()}>") }; return }
                     Reacao.Queda -> { saida.close(IOException("ligação caiu")); return }
                     is Reacao.Texto -> { espera = reacao.atrasoMs ?: espera; reacao.corpo }
                     null -> when (texto) {
