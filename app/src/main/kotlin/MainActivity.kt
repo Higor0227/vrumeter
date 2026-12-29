@@ -14,6 +14,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,7 +40,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -77,7 +81,7 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
             var abrindo by rememberSaveable { mutableStateOf(true) }
-            if (abrindo) Abertura { abrindo = false } else Instrumentos(modelo)
+            if (abrindo) Abertura { abrindo = false } else NaEscalaDaTela { Instrumentos(modelo) }
         }
     }
 
@@ -88,6 +92,19 @@ class MainActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             hide(WindowInsetsCompat.Type.systemBars())
         }
+    }
+}
+
+/** O painel foi desenhado para 880 x 400 dp; telas menores ou maiores recebem o mesmo desenho em escala. */
+@Composable
+private fun NaEscalaDaTela(conteudo: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Cores.Fundo)) {
+        val escala = minOf(maxWidth / 880.dp, maxHeight / 400.dp).coerceIn(0.6f, 2f)
+        val densidade = LocalDensity.current
+        CompositionLocalProvider(
+            LocalDensity provides Density(densidade.density * escala, densidade.fontScale),
+            content = conteudo,
+        )
     }
 }
 
@@ -125,7 +142,9 @@ private fun Instrumentos(modelo: PainelViewModel) {
                 alertas.isNotEmpty() -> Rotulo(alertas.first().texto, 26.dp, cor = Cores.Alerta)
                 aqueceuAgora -> Rotulo("MOTOR AQUECIDO", 26.dp, cor = Cores.Bom)
             }
-            if (painel.simulada) Selo(fase, modelo::pularTrecho)
+            // Com aviso na barra, o selo encolhe para os dois caberem.
+            val comAviso = alertas.isNotEmpty() || aqueceuAgora
+            if (painel.simulada) Selo(if (comAviso) null else fase, modelo::pularTrecho)
         }
         HorizontalPager(paginas, Modifier.weight(1f)) { pagina ->
             when (pagina) {
@@ -139,11 +158,11 @@ private fun Instrumentos(modelo: PainelViewModel) {
 
 /** Tocar no selo adianta a simulação até o próximo trecho. */
 @Composable
-private fun Selo(fase: String, aoTocar: () -> Unit) {
+private fun Selo(fase: String?, aoTocar: () -> Unit) {
     Box(Modifier.fillMaxHeight().clickable(onClickLabel = "Pular para o próximo trecho", onClick = aoTocar), Alignment.Center) {
         Row(Modifier.border(2.dp, Cores.Pressao).padding(horizontal = 10.dp, vertical = 3.dp)) {
             Rotulo("SIMULADO", 20.dp, cor = Cores.Pressao)
-            Rotulo(" · $fase", 20.dp)
+            if (fase != null) Rotulo(" · $fase", 20.dp)
         }
     }
 }

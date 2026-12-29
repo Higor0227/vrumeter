@@ -110,7 +110,7 @@ private fun Manometro(painel: Painel, agoraMs: Long, modifier: Modifier) {
                     )
                 }
                 for ((v, texto) in rotulos) {
-                    val p = ponto(anguloTurbo(v), raio - espessura - 38.dp.toPx())
+                    val p = ponto(anguloTurbo(v), raio - espessura - 43.dp.toPx())
                     drawText(texto, topLeft = p - Offset(texto.size.width / 2f, texto.size.height / 2f))
                 }
                 painel.picoTurbo?.let {
