@@ -43,7 +43,10 @@ fun AreaAnalises(
         }
         Box(Modifier.weight(1f).fillMaxHeight().padding(start = 20.dp, end = 20.dp, bottom = 8.dp)) {
             when (secao) {
-                Secao.TRAJETOS -> TelaTrajetos(modelo, simulada, aoExportar)
+                Secao.TRAJETOS -> {
+                    val gravacao by central.gravacaoLigada.collectAsStateWithLifecycle()
+                    TelaTrajetos(modelo, simulada, gravacao, aoExportar)
+                }
                 Secao.MAPA -> {
                     val mapa by modelo.mapa.collectAsStateWithLifecycle()
                     mapa?.let { (quantos, m) -> TelaMapa(quantos, m) } ?: Vazio("Somando os trajetos…")
@@ -56,7 +59,8 @@ fun AreaAnalises(
                 Secao.AJUSTES -> {
                     val limites by central.limites.collectAsStateWithLifecycle()
                     val segundoPlano by central.segundoPlano.collectAsStateWithLifecycle()
-                    TelaAjustes(limites, segundoPlano, central::mudarLimites, aoPermitir)
+                    val gravacao by central.gravacaoLigada.collectAsStateWithLifecycle()
+                    TelaAjustes(limites, segundoPlano, gravacao, central::mudarGravacao, central::mudarLimites, aoPermitir)
                 }
                 Secao.DIAGNOSTICO -> TelaDiagnostico(central, agoraMs, aoPermitir)
                 Secao.CVT, Secao.RESPOSTA, Secao.CALOR -> {

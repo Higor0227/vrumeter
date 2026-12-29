@@ -3,6 +3,7 @@
     <string name="canal_gravacao">Gravação de trajeto</string>
     <string name="gravando">Gravando trajeto</string>
     <string name="aguardando">Aguardando o motor ligar</string>
+    <string name="gravacao_desligada">Gravação desligada</string>
     <string name="dados_simulados">Dados simulados</string>
     <string name="encerrar">Encerrar</string>
 </resources>

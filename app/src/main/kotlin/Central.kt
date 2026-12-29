@@ -72,7 +72,7 @@ class Central(private val app: Application) {
     private val diario = Diario(relogio)
     private val arquivoDiario = ArquivoDiario(app.filesDir)
     val repositorio = Repositorio(Banco.abrir(app).trajetos(), { ligacao.value.fonte.simulada }, relogio)
-    private val gravador = Gravador(repositorio)
+    private val gravador = Gravador(repositorio, ligado = ajustes.gravacao)
 
     /** Uma fonte escolhida e a telemetria que a acompanha. Trocar de fonte cria outra, com painel vazio. */
     private class Ligacao(val origem: Origem, val fonte: FonteDeDados, val telemetria: Telemetria)
@@ -95,6 +95,8 @@ class Central(private val app: Application) {
     /** Null na simulação, que não passa por adaptador. */
     val diagnostico: StateFlow<Diagnostico?> = daLigacao { (it.fonte as? FonteElm327)?.diagnostico ?: MutableStateFlow(null) }
     val gravandoDesdeMs = gravador.inicioMs
+    val gravacaoLigada = gravador.ligado
+    fun mudarGravacao(ligada: Boolean) { ajustes.gravacao = ligada; gravador.ligar(ligada) }
 
     private val _segundoPlano = MutableStateFlow(true)
     /** Falso quando o Android não deixou o serviço iniciar: só grava com o app aberto. */
@@ -201,6 +203,10 @@ private class Ajustes(contexto: Context) {
     private val _limites = MutableStateFlow(ler())
     val limites: StateFlow<Limites> = _limites.asStateFlow()
 
+    var gravacao: Boolean
+        get() = prefs.getBoolean("gravacao", true)
+        set(v) = prefs.edit { putBoolean("gravacao", v) }
+
     var resumosRefeitos: Boolean
         get() = prefs.getBoolean("resumosRefeitos", false)
         set(v) = prefs.edit { putBoolean("resumosRefeitos", v) }
@@ -259,8 +265,8 @@ class ServicoTelemetria : Service() {
             return START_NOT_STICKY
         }
         if (observador == null) observador = escopo.launch {
-            // A troca de fonte também muda o aviso.
-            combine(central.gravandoDesdeMs, central.origem) { inicio, _ -> inicio }.collect { inicio ->
+            // A troca de fonte e a opção de gravar também mudam o aviso.
+            combine(central.gravandoDesdeMs, central.origem, central.gravacaoLigada) { inicio, _, _ -> inicio }.collect { inicio ->
                 getSystemService(NotificationManager::class.java).notify(AVISO, aviso(inicio != null, inicio))
             }
         }
@@ -279,7 +285,13 @@ class ServicoTelemetria : Service() {
         )
         return NotificationCompat.Builder(this, CANAL)
             .setSmallIcon(R.drawable.ic_v_mono)
-            .setContentTitle(getString(if (gravando) R.string.gravando else R.string.aguardando))
+            .setContentTitle(getString(
+                when {
+                    gravando -> R.string.gravando
+                    !(application as VrumeterApp).central.gravacaoLigada.value -> R.string.gravacao_desligada
+                    else -> R.string.aguardando
+                },
+            ))
             .setContentText(if ((application as VrumeterApp).central.painel.value.simulada) getString(R.string.dados_simulados) else null)
             .setContentIntent(abrir)
             .setOngoing(true)

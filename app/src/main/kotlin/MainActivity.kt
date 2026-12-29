@@ -117,6 +117,7 @@ private fun Instrumentos(central: Central) {
     val contexto = LocalContext.current
     val limites by central.limites.collectAsStateWithLifecycle()
     val gravandoDesde by central.gravandoDesdeMs.collectAsStateWithLifecycle()
+    val gravacaoLigada by central.gravacaoLigada.collectAsStateWithLifecycle()
     val pedido = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { central.aoAbrirTela() }
     var pediu by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -165,7 +166,14 @@ private fun Instrumentos(central: Central) {
             when {
                 alertas.isNotEmpty() -> Rotulo(alertas.first().texto, 26.dp, cor = Cores.Alerta)
                 aqueceuAgora -> Rotulo("MOTOR AQUECIDO", 26.dp, cor = Cores.Bom)
-                gravandoDesde != null -> Rotulo("GRAVANDO ${tempo((agoraMs - (gravandoDesde ?: agoraMs)).coerceAtLeast(0))}", 18.dp, cor = Cores.Texto)
+                !gravacaoLigada || gravandoDesde != null -> Box(
+                    Modifier.fillMaxHeight().clickable(onClickLabel = "Abrir a opção de gravação") { secao = Secao.AJUSTES; analisando = true }
+                        .padding(horizontal = 8.dp),
+                    Alignment.Center,
+                ) {
+                    if (gravacaoLigada) Rotulo("GRAVANDO ${tempo((agoraMs - (gravandoDesde ?: agoraMs)).coerceAtLeast(0))}", 18.dp, cor = Cores.Texto)
+                    else Rotulo("GRAVAÇÃO DESLIGADA", 18.dp)
+                }
             }
             // Com aviso na barra, o selo encolhe para os dois caberem.
             val comAviso = alertas.isNotEmpty() || aqueceuAgora
