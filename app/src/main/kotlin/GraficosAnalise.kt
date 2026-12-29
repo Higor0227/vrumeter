@@ -218,7 +218,10 @@ fun TelaResposta(analise: AnaliseDoTrajeto) {
             return@Column Vazio(if (r.descartadasPorTaxa > 0) "A taxa de leitura foi baixa demais para calcular." else "Nenhuma pisada forte e mantida neste trajeto.")
         }
         val fimEscala = ceil(r.eventos.maxOf { it.tempoS + it.incertezaS }).coerceAtLeast(2.0)
-        LazyColumn(Modifier.weight(1f).padding(top = 6.dp)) {
+        Canvas(Modifier.fillMaxWidth().padding(start = 168.dp, end = 132.dp).height(22.dp)) {
+            for (s in 0..fimEscala.toInt()) numeroX(medidor, "$s s", 8.dp.toPx() + (size.width - 16.dp.toPx()) * (s / fimEscala).toFloat(), -4.dp.toPx())
+        }
+        LazyColumn(Modifier.weight(1f)) {
             items(r.eventos) { e ->
                 Row(Modifier.fillMaxWidth().height(46.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.width(168.dp)) {
@@ -239,9 +242,6 @@ fun TelaResposta(analise: AnaliseDoTrajeto) {
                     Rotulo("${decimal(e.tempoS)} ± ${decimal(e.incertezaS)} s", 22.dp, Modifier.width(132.dp).padding(start = 14.dp), Cores.Texto)
                 }
             }
-        }
-        Canvas(Modifier.fillMaxWidth().padding(start = 168.dp, end = 132.dp).height(22.dp)) {
-            for (s in 0..fimEscala.toInt()) numeroX(medidor, "$s s", 8.dp.toPx() + (size.width - 16.dp.toPx()) * (s / fimEscala).toFloat(), -4.dp.toPx())
         }
     }
 }
@@ -286,13 +286,13 @@ fun TelaCalor(analise: AnaliseDoTrajeto) {
     }
 }
 
-/** Nome e valor no cursor; sem cursor, a faixa do trajeto. */
+/** Nome, valor no cursor e a faixa do trajeto, que faz o papel de escala. */
 @Composable
 private fun Leiaute(nome: String, unidade: String, pontos: List<Ponto>, valor: Double?, modifier: Modifier, formato: (Double) -> String) {
     Column(modifier, Arrangement.Center) {
         Rotulo(nome, 16.dp)
         if (valor != null) Rotulo("${formato(valor)} $unidade", 28.dp, cor = Cores.Texto)
-        else Rotulo("${formato(pontos.minOf { it.valor })} a ${formato(pontos.maxOf { it.valor })} $unidade", 18.dp, cor = Cores.Texto)
+        Rotulo("${formato(pontos.minOf { it.valor })} a ${formato(pontos.maxOf { it.valor })} $unidade", if (valor != null) 15.dp else 18.dp, cor = if (valor != null) Cores.Rotulo else Cores.Texto)
     }
 }
 

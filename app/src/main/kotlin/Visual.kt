@@ -63,7 +63,7 @@ fun NumeroFixo(texto: String, tamanho: Dp, modifier: Modifier = Modifier, cor: C
     }
     Row(modifier.clearAndSetSemantics { contentDescription = texto.trim() }) {
         for (c in texto.padStart(celulas)) {
-            Box(Modifier.width(if (c == ',') virgula else digito), Alignment.Center) {
+            Box(Modifier.width(if (c == ',' || c == ':') virgula else digito), Alignment.Center) {
                 BasicText(c.toString(), style = estilo, softWrap = false)
             }
         }

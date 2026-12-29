@@ -1,5 +1,7 @@
 package br.vrumeter.nucleo
 
+import java.util.EnumMap
+
 /**
  * Referência inicial de um trajeto gravado: a primeira pressão atmosférica medida
  * vale também para o trecho anterior a ela.
@@ -8,7 +10,7 @@ fun referenciaInicial(leituras: List<Leitura>): Referencia =
     leituras.firstOrNull { it.pid == Pid.ATMOSFERICA && it.valor in 50.0..110.0 }
         ?.let { Referencia(it.valor, OrigemReferencia.MEDIDA) } ?: Referencia.PADRAO
 
-/** Foto do motor no instante de uma leitura, com a última leitura ainda válida de cada PID. */
+/** Foto do motor no instante de uma leitura, com o que os outros PIDs marcavam por perto. */
 class Quadro(
     val instanteMs: Long,
     /** Até a próxima leitura do mesmo PID, limitado à validade: buraco não conta como tempo medido. */
@@ -19,25 +21,47 @@ class Quadro(
     operator fun get(pid: Pid): Double? = valores[pid]
 }
 
-/** Um quadro por leitura de [gatilho]. PID ausente ou velho fica nulo, nunca zero. */
+/** Distância máxima no tempo para juntar grandezas rápidas, como pressão e carga, num mesmo quadro. */
+const val JUNTAR_MS = 500L
+
+/**
+ * Um quadro por leitura de [gatilho]. Grandezas rápidas entram com a leitura mais próxima no
+ * tempo, antes ou depois, a no máximo [JUNTAR_MS]; as lentas, com a última ainda válida.
+ * O que não tem leitura por perto fica nulo, nunca zero.
+ */
 fun quadros(leituras: List<Leitura>, gatilho: Pid): List<Quadro> {
-    val ultimas = arrayOfNulls<Leitura>(Pid.entries.size)
+    val porPid = EnumMap<Pid, MutableList<Leitura>>(Pid::class.java)
+    for (l in leituras) porPid.getOrPut(l.pid) { mutableListOf() } += l
+    val posicao = IntArray(Pid.entries.size)
+    val gatilhos = porPid[gatilho].orEmpty()
     var referencia = referenciaInicial(leituras)
-    val proximo = LongArray(leituras.size)
-    var seguinte = -1L
-    for (i in leituras.indices.reversed()) if (leituras[i].pid == gatilho) {
-        proximo[i] = seguinte
-        seguinte = leituras[i].instanteMs
-    }
-    return buildList {
-        leituras.forEachIndexed { i, nova ->
-            referencia = atualizarReferencia(referencia, nova, ultimas[Pid.RPM.ordinal])
-            ultimas[nova.pid.ordinal] = nova
-            if (nova.pid != gatilho) return@forEachIndexed
-            val validos = java.util.EnumMap<Pid, Double>(Pid::class.java)
-            for (l in ultimas) if (l != null && !l.velha(nova.instanteMs)) validos[l.pid] = l.valor
-            val duracao = if (proximo[i] < 0) 0 else (proximo[i] - nova.instanteMs).coerceIn(0, gatilho.prioridade.validadeMs)
-            add(Quadro(nova.instanteMs, duracao, validos[Pid.COLETOR]?.let { turboBar(it, referencia) }, validos))
+    var rpm: Leitura? = null
+    var n = 0
+    return buildList(gatilhos.size) {
+        for (l in leituras) {
+            referencia = atualizarReferencia(referencia, l, rpm)
+            if (l.pid == Pid.RPM) rpm = l
+            if (l.pid != gatilho) continue
+            val agora = l.instanteMs
+            val valores = EnumMap<Pid, Double>(Pid::class.java)
+            for ((pid, serie) in porPid) {
+                if (pid == gatilho) { valores[pid] = l.valor; continue }
+                // Avança até a última leitura que não passa de agora.
+                var i = posicao[pid.ordinal]
+                while (i + 1 < serie.size && serie[i + 1].instanteMs <= agora) i++
+                posicao[pid.ordinal] = i
+                val antes = serie[i].takeIf { it.instanteMs <= agora }
+                val rapida = pid.prioridade == Prioridade.ALTA || pid.prioridade == Prioridade.MEDIA
+                val escolhida = if (rapida) {
+                    val depois = if (antes == null) serie[i] else serie.getOrNull(i + 1)
+                    listOfNotNull(antes, depois).minByOrNull { kotlin.math.abs(it.instanteMs - agora) }
+                        ?.takeIf { kotlin.math.abs(it.instanteMs - agora) <= JUNTAR_MS }
+                } else antes?.takeUnless { it.velha(agora) }
+                if (escolhida != null) valores[pid] = escolhida.valor
+            }
+            val proximo = gatilhos.getOrNull(++n)
+            val duracao = if (proximo == null) 0 else (proximo.instanteMs - agora).coerceIn(0, gatilho.prioridade.validadeMs)
+            add(Quadro(agora, duracao, valores[Pid.COLETOR]?.let { turboBar(it, referencia) }, valores))
         }
     }
 }

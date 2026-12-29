@@ -25,6 +25,19 @@ class AnalisesTest {
         assertNull(q[Pid.RPM]); assertNull(q[Pid.CARGA])
     }
 
+    @Test fun `quadro junta a carga mais proxima no tempo, nao a mais antiga`() {
+        val l = listOf(
+            Leitura(Pid.CARGA, 95.0, 0), Leitura(Pid.COLETOR, 180.0, 50), Leitura(Pid.COLETOR, 40.0, 700),
+            Leitura(Pid.CARGA, 15.0, 720), Leitura(Pid.COLETOR, 40.0, 1_500),
+        )
+        assertEquals(listOf(95.0, 15.0, null), quadros(l, Pid.COLETOR).map { it[Pid.CARGA] })
+    }
+
+    @Test fun `carga alta do exemplo nunca aparece com vacuo forte`() {
+        val curva = compararLado(listOf(exemplo to resumir(exemplo, 1))).curva
+        assertTrue(curva.isNotEmpty() && curva.all { it.turboMedio > 0.0 }, "$curva")
+    }
+
     @Test fun `buraco nas leituras nao vira tempo medido`() {
         val q = quadros(listOf(Leitura(Pid.COLETOR, 50.0, 0), Leitura(Pid.COLETOR, 50.0, 60_000)), Pid.COLETOR)
         assertEquals(1_000, q[0].duracaoMs)

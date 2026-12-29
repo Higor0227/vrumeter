@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -40,8 +41,10 @@ private fun Ajuste(
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Texto(nome, Modifier.weight(1f), 20.dp, Cores.Texto)
         Botao("−") { mudar(-1) }
-        NumeroFixo(if (casas == 0) inteiro(valor) else decimal(valor, casas), 28.dp, celulas = 4)
-        Rotulo(unidade, 18.dp, Modifier.padding(end = 4.dp))
+        Row(Modifier.width(112.dp), Arrangement.End, Alignment.CenterVertically) {
+            NumeroFixo(if (casas == 0) inteiro(valor) else decimal(valor, casas), 28.dp)
+            Rotulo(unidade, 18.dp, Modifier.width(38.dp).padding(start = 6.dp))
+        }
         Botao("+") { mudar(1) }
     }
 }
