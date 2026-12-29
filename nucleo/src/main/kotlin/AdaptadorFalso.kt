@@ -125,8 +125,7 @@ class AdaptadorFalso(
     }
 
     private fun codificar(pid: Pid, valor: Double): List<Int> {
-        val passo = if (pid.bytes == 2) pid.converter(0, 1) else pid.converter(1) - pid.converter(0)
-        val bruto = Math.round((valor - pid.converter(0)) / passo).toInt()
+        val bruto = pid.codificar(valor)
         return if (pid.bytes == 2) listOf(bruto shr 8 and 0xFF, bruto and 0xFF) else listOf(bruto and 0xFF)
     }
 }

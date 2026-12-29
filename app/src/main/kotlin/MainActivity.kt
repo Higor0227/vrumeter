@@ -106,7 +106,7 @@ private fun NaEscalaDaTela(conteudo: @Composable () -> Unit) {
 private fun paginaDePermissoes(contexto: Context) =
     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", contexto.packageName, null))
 
-private val Telas = listOf("TURBO", "AO VIVO", "TEMPERATURAS")
+private val Telas = listOf("TURBO", "AO VIVO", "TEMPERATURAS", "CONSUMO")
 private const val AVISO_AQUECIDO_MS = 10_000L
 
 @Composable
@@ -143,6 +143,11 @@ private fun Instrumentos(central: Central) {
     }
     val exportar = { t: Trajeto -> exportando = t.id; destino.launch(t.arquivoCsv) }
     BackHandler(analisando) { analisando = false }
+    val preco by central.precoLitro.collectAsStateWithLifecycle()
+    var hud by rememberSaveable { mutableStateOf(false) }
+    var revendo by rememberSaveable { mutableStateOf<Long?>(null) }
+    if (hud) return TelaHud(painel, agoraMs, limites) { hud = false }
+    revendo?.let { id -> return TelaReplay(id, analises, limites, preco) { revendo = null } }
 
     val paginas = rememberPagerState { Telas.size }
     val escopo = rememberCoroutineScope()
@@ -165,7 +170,7 @@ private fun Instrumentos(central: Central) {
             }
             when {
                 alertas.isNotEmpty() -> Rotulo(alertas.first().texto, 26.dp, cor = Cores.Alerta)
-                aqueceuAgora -> Rotulo("MOTOR AQUECIDO", 26.dp, cor = Cores.Bom)
+                aqueceuAgora -> Rotulo("PODE PISAR", 26.dp, cor = Cores.Bom)
                 !gravacaoLigada || gravandoDesde != null -> Box(
                     Modifier.fillMaxHeight().clickable(onClickLabel = "Abrir a opção de gravação") { secao = Secao.AJUSTES; analisando = true }
                         .padding(horizontal = 8.dp),
@@ -178,7 +183,7 @@ private fun Instrumentos(central: Central) {
             // Com aviso na barra, o selo encolhe para os dois caberem.
             val comAviso = alertas.isNotEmpty() || aqueceuAgora
             val d = diagnostico
-            if (d == null) Selo("SIMULADO", Cores.Pressao, fase.takeUnless { comAviso }, "Pular para o próximo trecho", central.simulador::pularTrecho)
+            if (d == null) Selo("SIMULADO", Cores.Pressao, fase.takeUnless { comAviso || !gravacaoLigada }, "Pular para o próximo trecho", central.simulador::pularTrecho)
             else Selo(
                 if (painel.simulada) "SIMULADO" else "OBD2", if (painel.simulada) Cores.Pressao else Cores.Rotulo,
                 // Sem leitura, a situação aparece mesmo com alerta: os números na tela podem estar parados.
@@ -186,12 +191,13 @@ private fun Instrumentos(central: Central) {
             ) { secao = Secao.DIAGNOSTICO; analisando = true }
         }
         if (analisando) Box(Modifier.weight(1f)) {
-            AreaAnalises(central, analises, painel.simulada, agoraMs, secao, { secao = it }, exportar) { contexto.startActivity(paginaDePermissoes(contexto)) }
+            AreaAnalises(central, analises, painel.simulada, agoraMs, secao, { secao = it }, exportar, { revendo = it.id }, { hud = true }) { contexto.startActivity(paginaDePermissoes(contexto)) }
         } else HorizontalPager(paginas, Modifier.weight(1f)) { pagina ->
             when (pagina) {
                 0 -> TelaTurbo(painel, agoraMs, limites)
                 1 -> TelaAoVivo(painel, agoraMs, SystemClock::elapsedRealtime)
-                else -> TelaTemperaturas(painel, agoraMs, limites)
+                2 -> TelaTemperaturas(painel, agoraMs, limites)
+                else -> TelaConsumo(painel, agoraMs, preco)
             }
         }
     }

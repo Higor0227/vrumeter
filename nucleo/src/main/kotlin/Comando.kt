@@ -28,7 +28,13 @@ enum class Comando(val texto: String) {
     LER_ATMOSFERICA("0133"),
     LER_VOLTAGEM("0142"),
     LER_PEDAL("0149"),
-    LER_OLEO("015C");
+    LER_OLEO("015C"),
+    LER_CONSUMO("015E"),
+    LER_MISTURA_CURTA("0106"),
+    LER_MISTURA_LONGA("0107"),
+    LER_TANQUE("012F"),
+    LER_AR_EXTERNO("0146"),
+    LER_CATALISADOR("013C");
 
     companion object {
         val configuracao = listOf(SEM_ECO, SEM_QUEBRA, SEM_ESPACOS, SEM_CABECALHO, PROTOCOLO_AUTOMATICO)

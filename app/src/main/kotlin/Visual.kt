@@ -76,6 +76,8 @@ const val SEM_LEITURA = "—"
 fun inteiro(v: Double?): String = v?.let { Math.round(it).toString().replace('-', '−') } ?: SEM_LEITURA
 fun decimal(v: Double?, casas: Int = 1): String = v?.let { String.format(Brasil, "%.${casas}f", it).replace('-', '−') } ?: SEM_LEITURA
 
+fun reais(v: Double): String = "R$ " + decimal(v, 2)
+
 fun bar(v: Double?): String = when {
     v == null -> SEM_LEITURA
     Math.round(v * 100) > 0 -> "+" + decimal(v, 2)

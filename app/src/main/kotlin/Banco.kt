@@ -1,8 +1,10 @@
 package br.vrumeter.app
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -12,8 +14,10 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.room.Update
 import br.vrumeter.nucleo.Armazem
 import br.vrumeter.nucleo.Leitura
+import br.vrumeter.nucleo.Medidas
 import br.vrumeter.nucleo.Momento
 import br.vrumeter.nucleo.Pid
 import br.vrumeter.nucleo.Ponto
@@ -50,6 +54,9 @@ data class Trajeto(
     val forteTurbo: Double? = null,
     val forteKmh: Double? = null,
     val zeroEstimado: Boolean = false,
+    @Embedded val medidas: Medidas = Medidas(),
+    /** Preço do litro quando o trajeto terminou, para o custo não mudar depois. */
+    val precoLitro: Double? = null,
 ) {
     val resumo: Resumo
         get() = Resumo(
@@ -59,15 +66,25 @@ data class Trajeto(
             cargaAltaMs = cargaAltaMs,
             maisForte = forteMs?.let { Momento(it, forteRpm ?: 0.0, forteTurbo ?: 0.0, forteKmh) },
             zeroEstimado = zeroEstimado,
+            medidas = medidas,
         )
+
+    val custo: Double? get() = medidas.litros?.let { l -> precoLitro?.let { l * it } }
 
     fun com(r: Resumo) = copy(
         duracaoMs = r.duracaoMs, picoTurbo = r.picoTurbo?.valor, picoTurboMs = r.picoTurbo?.instanteMs,
         giroMax = r.giroMax?.valor, giroMaxMs = r.giroMax?.instanteMs, cargaAltaMs = r.cargaAltaMs,
         forteMs = r.maisForte?.instanteMs, forteRpm = r.maisForte?.rpm, forteTurbo = r.maisForte?.turbo,
-        forteKmh = r.maisForte?.kmh, zeroEstimado = r.zeroEstimado,
+        forteKmh = r.maisForte?.kmh, zeroEstimado = r.zeroEstimado, medidas = r.medidas,
     )
 }
+
+/** Só as colunas calculadas: gravar o resumo não pode desfazer uma observação escrita ao mesmo tempo. */
+class ResumoGravado(
+    val id: Long, val duracaoMs: Long?, val interrompido: Boolean, val picoTurbo: Double?, val picoTurboMs: Long?,
+    val giroMax: Double?, val giroMaxMs: Long?, val cargaAltaMs: Long?, val forteMs: Long?, val forteRpm: Double?,
+    val forteTurbo: Double?, val forteKmh: Double?, val zeroEstimado: Boolean, @Embedded val medidas: Medidas,
+)
 
 @Entity(
     tableName = "amostra",
@@ -96,18 +113,11 @@ interface TrajetoDao {
 
     @Insert suspend fun inserir(trajeto: Trajeto): Long
 
-    @Query(
-        "UPDATE trajeto SET duracaoMs = :duracaoMs, interrompido = :interrompido, picoTurbo = :pico, picoTurboMs = :picoMs, " +
-            "giroMax = :giro, giroMaxMs = :giroMs, cargaAltaMs = :cargaAltaMs, forteMs = :forteMs, forteRpm = :forteRpm, " +
-            "forteTurbo = :forteTurbo, forteKmh = :forteKmh, zeroEstimado = :zeroEstimado WHERE id = :id",
-    )
-    suspend fun gravarResumo(
-        id: Long, duracaoMs: Long, interrompido: Boolean, pico: Double?, picoMs: Long?, giro: Double?, giroMs: Long?,
-        cargaAltaMs: Long?, forteMs: Long?, forteRpm: Double?, forteTurbo: Double?, forteKmh: Double?, zeroEstimado: Boolean,
-    )
+    @Update(entity = Trajeto::class)
+    suspend fun gravarResumo(resumo: ResumoGravado)
 
-    @Query("UPDATE trajeto SET combustivel = :combustivel WHERE id = :id")
-    suspend fun mudarCombustivel(id: Long, combustivel: Combustivel?)
+    @Query("UPDATE trajeto SET precoLitro = :preco WHERE id = :id")
+    suspend fun gravarPreco(id: Long, preco: Double)
 
     @Query("UPDATE trajeto SET etiqueta = :etiqueta, observacoes = :observacoes WHERE id = :id")
     suspend fun mudarTextos(id: Long, etiqueta: String, observacoes: String)
@@ -132,7 +142,7 @@ interface TrajetoDao {
 
 fun Leitura.amostra(trajeto: Long) = Amostra(trajetoId = trajeto, instanteMs = instanteMs, pid = pid.codigo, valor = valor)
 
-@Database(entities = [Trajeto::class, Amostra::class], version = 1)
+@Database(entities = [Trajeto::class, Amostra::class], version = 2, autoMigrations = [AutoMigration(1, 2)])
 abstract class Banco : RoomDatabase() {
     abstract fun trajetos(): TrajetoDao
 
@@ -143,17 +153,23 @@ abstract class Banco : RoomDatabase() {
 
 private val PidPorCodigo = Pid.entries.associateBy { it.codigo }
 
-class Repositorio(private val dao: TrajetoDao, private val simulada: () -> Boolean, private val relogio: Relogio) : Armazem {
+class Repositorio(
+    private val dao: TrajetoDao, private val simulada: () -> Boolean, private val relogio: Relogio, private val precoLitro: () -> Double,
+) : Armazem {
     val fechados: Flow<List<Trajeto>> = dao.fechados()
 
     override suspend fun abrir(inicioMs: Long): Long {
         val inicioEpoch = System.currentTimeMillis() - (relogio.agoraMs() - inicioMs)
-        return dao.inserir(Trajeto(inicioEpochMs = inicioEpoch, simulado = simulada()))
+        return simulada().let { s ->
+            // O carro só usa gasolina.
+            dao.inserir(Trajeto(inicioEpochMs = inicioEpoch, simulado = s, combustivel = Combustivel.GASOLINA.takeUnless { s }))
+        }
     }
 
     override suspend fun gravar(trajeto: Long, leituras: List<Leitura>) = dao.inserir(leituras.map { it.amostra(trajeto) })
 
     override suspend fun fechar(trajeto: Long, fimRelativoMs: Long) = fechar(trajeto, fimRelativoMs, interrompido = false)
+        .also { dao.gravarPreco(trajeto, precoLitro()) }
 
     private suspend fun fechar(id: Long, fimMs: Long, interrompido: Boolean) {
         // Tira a espera com o motor parado, deixando uma folga para o fim aparecer nos gráficos.
@@ -161,8 +177,10 @@ class Repositorio(private val dao: TrajetoDao, private val simulada: () -> Boole
         val leituras = leituras(id)
         val r = withContext(Dispatchers.Default) { resumir(leituras, fimMs) }
         dao.gravarResumo(
-            id, r.duracaoMs, interrompido, r.picoTurbo?.valor, r.picoTurbo?.instanteMs, r.giroMax?.valor, r.giroMax?.instanteMs,
-            r.cargaAltaMs, r.maisForte?.instanteMs, r.maisForte?.rpm, r.maisForte?.turbo, r.maisForte?.kmh, r.zeroEstimado,
+            ResumoGravado(
+                id, r.duracaoMs, interrompido, r.picoTurbo?.valor, r.picoTurbo?.instanteMs, r.giroMax?.valor, r.giroMax?.instanteMs,
+                r.cargaAltaMs, r.maisForte?.instanteMs, r.maisForte?.rpm, r.maisForte?.turbo, r.maisForte?.kmh, r.zeroEstimado, r.medidas,
+            ),
         )
     }
 
@@ -170,7 +188,7 @@ class Repositorio(private val dao: TrajetoDao, private val simulada: () -> Boole
     suspend fun recuperar() {
         for (t in dao.abertos()) {
             val fim = leituras(t.id).lastOrNull { it.pid == Pid.RPM && it.valor > 0 }?.instanteMs
-            if (fim == null) dao.excluir(t.id) else fechar(t.id, fim, interrompido = true)
+            if (fim == null) dao.excluir(t.id) else { fechar(t.id, fim, interrompido = true); dao.gravarPreco(t.id, precoLitro()) }
         }
     }
 
@@ -179,17 +197,16 @@ class Repositorio(private val dao: TrajetoDao, private val simulada: () -> Boole
     suspend fun leituras(id: Long): List<Leitura> =
         semCargaFalsa(dao.amostras(id).mapNotNull { a -> PidPorCodigo[a.pid]?.let { Leitura(it, a.valor, a.instanteMs) } })
 
-    /** Recalcula os resumos do carro. As leituras guardadas não mudam. */
+    /** Recalcula todos os resumos. As leituras guardadas não mudam. */
     suspend fun refazerResumos() {
-        for (t in dao.fechados().first()) if (!t.simulado) t.duracaoMs?.let { fechar(t.id, it, t.interrompido) }
+        for (t in dao.fechados().first()) t.duracaoMs?.let { fechar(t.id, it, t.interrompido) }
     }
 
-    suspend fun mudarCombustivel(id: Long, c: Combustivel?) = dao.mudarCombustivel(id, c)
     suspend fun mudarTextos(id: Long, etiqueta: String, observacoes: String) = dao.mudarTextos(id, etiqueta.trim(), observacoes.trim())
     suspend fun excluir(id: Long) = dao.excluir(id)
 
     suspend fun inserirExemplo(trajeto: Trajeto, leituras: List<Leitura>) {
         val r = withContext(Dispatchers.Default) { resumir(leituras, leituras.last { it.pid == Pid.RPM && it.valor > 0 }.instanteMs) }
-        dao.inserirCompleto(trajeto.com(r), leituras)
+        dao.inserirCompleto(trajeto.com(r).copy(precoLitro = precoLitro()), leituras)
     }
 }

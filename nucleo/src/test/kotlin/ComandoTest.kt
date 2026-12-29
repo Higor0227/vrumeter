@@ -10,6 +10,7 @@ class ComandoTest {
     // Escrito à mão, para o teste não depender da própria lista que verifica.
     private val leituras = setOf(
         "0100", "0120", "0140", "0104", "0105", "010B", "010C", "010D", "010E", "010F", "0111", "0133", "0142", "0149", "015C",
+        "0106", "0107", "012F", "013C", "0146", "015E",
     )
 
     @Test fun `a lista e exatamente esta`() = assertEquals(ajustes + leituras, Comando.entries.map { it.texto }.toSet())

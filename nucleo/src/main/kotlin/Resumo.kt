@@ -14,6 +14,7 @@ data class Resumo(
     val maisForte: Momento?,
     /** Verdadeiro se a pressão atmosférica não foi medida em nenhum momento. */
     val zeroEstimado: Boolean,
+    val medidas: Medidas = Medidas(),
 )
 
 fun resumir(leituras: List<Leitura>, duracaoMs: Long): Resumo {
@@ -35,5 +36,6 @@ fun resumir(leituras: List<Leitura>, duracaoMs: Long): Resumo {
         maisForte = girando.maxByOrNull { it[Pid.COLETOR]!! * it[Pid.RPM]!! }
             ?.let { Momento(it.instanteMs, it[Pid.RPM]!!, it.turbo!!, it[Pid.VELOCIDADE]) },
         zeroEstimado = referencia.origem == OrigemReferencia.ESTIMADA,
+        medidas = medir(leituras),
     )
 }

@@ -1,0 +1,238 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 2,
+    "identityHash": "7ed69aeefbf73a6940b8c8b597cd660f",
+    "entities": [
+      {
+        "tableName": "trajeto",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `inicioEpochMs` INTEGER NOT NULL, `duracaoMs` INTEGER, `simulado` INTEGER NOT NULL, `interrompido` INTEGER NOT NULL, `combustivel` TEXT, `etiqueta` TEXT NOT NULL, `observacoes` TEXT NOT NULL, `picoTurbo` REAL, `picoTurboMs` INTEGER, `giroMax` REAL, `giroMaxMs` INTEGER, `cargaAltaMs` INTEGER, `forteMs` INTEGER, `forteRpm` REAL, `forteTurbo` REAL, `forteKmh` REAL, `zeroEstimado` INTEGER NOT NULL, `precoLitro` REAL, `distanciaKm` REAL, `litros` REAL, `misturaPct` REAL, `voltagemV` REAL, `aguaC` REAL, `oleoMaxC` REAL, `respostaS` REAL, `respostaDuvidaS` REAL, `potenciaCv` REAL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inicioEpochMs",
+            "columnName": "inicioEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "duracaoMs",
+            "columnName": "duracaoMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "simulado",
+            "columnName": "simulado",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "interrompido",
+            "columnName": "interrompido",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "combustivel",
+            "columnName": "combustivel",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "etiqueta",
+            "columnName": "etiqueta",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "observacoes",
+            "columnName": "observacoes",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "picoTurbo",
+            "columnName": "picoTurbo",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "picoTurboMs",
+            "columnName": "picoTurboMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "giroMax",
+            "columnName": "giroMax",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "giroMaxMs",
+            "columnName": "giroMaxMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "cargaAltaMs",
+            "columnName": "cargaAltaMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "forteMs",
+            "columnName": "forteMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "forteRpm",
+            "columnName": "forteRpm",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "forteTurbo",
+            "columnName": "forteTurbo",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "forteKmh",
+            "columnName": "forteKmh",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "zeroEstimado",
+            "columnName": "zeroEstimado",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "precoLitro",
+            "columnName": "precoLitro",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "medidas.distanciaKm",
+            "columnName": "distanciaKm",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "medidas.litros",
+            "columnName": "litros",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "medidas.misturaPct",
+            "columnName": "misturaPct",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "medidas.voltagemV",
+            "columnName": "voltagemV",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "medidas.aguaC",
+            "columnName": "aguaC",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "medidas.oleoMaxC",
+            "columnName": "oleoMaxC",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "medidas.respostaS",
+            "columnName": "respostaS",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "medidas.respostaDuvidaS",
+            "columnName": "respostaDuvidaS",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "medidas.potenciaCv",
+            "columnName": "potenciaCv",
+            "affinity": "REAL"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "amostra",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `trajetoId` INTEGER NOT NULL, `instanteMs` INTEGER NOT NULL, `pid` INTEGER NOT NULL, `valor` REAL NOT NULL, FOREIGN KEY(`trajetoId`) REFERENCES `trajeto`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trajetoId",
+            "columnName": "trajetoId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "instanteMs",
+            "columnName": "instanteMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pid",
+            "columnName": "pid",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "valor",
+            "columnName": "valor",
+            "affinity": "REAL",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_amostra_trajetoId",
+            "unique": false,
+            "columnNames": [
+              "trajetoId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_amostra_trajetoId` ON `${TABLE_NAME}` (`trajetoId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "trajeto",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "trajetoId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7ed69aeefbf73a6940b8c8b597cd660f')"
+    ]
+  }
+}

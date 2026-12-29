@@ -18,6 +18,15 @@ class PidTest {
         assertEquals(-64.0, Pid.AVANCO.converter(0))
         assertEquals(10.0, Pid.AVANCO.converter(148))
         assertEquals(14.2, Pid.VOLTAGEM.converter(0x37, 0x78), 1e-9)
+        assertEquals(1.0, Pid.CONSUMO.converter(0, 20), 1e-9)
+        assertEquals(0.0, Pid.MISTURA_CURTA.converter(128), 1e-9)
+        assertEquals(-100.0, Pid.MISTURA_LONGA.converter(0), 1e-9)
+        assertEquals(100.0, Pid.TANQUE.converter(255), 1e-9)
+        assertEquals(31.0, Pid.AR_EXTERNO.converter(71))
+        assertEquals(400.0, Pid.CATALISADOR.converter(0x11, 0x30), 1e-9)
+        for (p in Pid.entries) for (n in listOf(0, 1, 77, 200)) {
+            assertEquals(n, p.codificar(if (p.bytes == 2) p.converter(n shr 8, n and 0xFF) else p.converter(n)), "$p")
+        }
     }
 
     @Test fun `quantizar respeita a resolucao e os limites do protocolo`() {

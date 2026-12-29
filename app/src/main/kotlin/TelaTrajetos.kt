@@ -38,7 +38,7 @@ val Trajeto.arquivoCsv: String
     get() = "vrumeter_${DataArquivo.format(Instant.ofEpochMilli(inicioEpochMs))}${if (simulado) "_simulado" else ""}.csv"
 
 @Composable
-fun TelaTrajetos(modelo: AnalisesViewModel, simulada: Boolean, gravacao: Boolean, aoExportar: (Trajeto) -> Unit) {
+fun TelaTrajetos(modelo: AnalisesViewModel, simulada: Boolean, gravacao: Boolean, aoExportar: (Trajeto) -> Unit, aoRever: (Trajeto) -> Unit) {
     val trajetos by modelo.trajetos.collectAsStateWithLifecycle()
     val atual by modelo.selecionado.collectAsStateWithLifecycle()
     var editando by rememberSaveable { mutableStateOf(false) }
@@ -58,7 +58,7 @@ fun TelaTrajetos(modelo: AnalisesViewModel, simulada: Boolean, gravacao: Boolean
             items(lista, key = { it.id }) { item -> Linha(item, item.id == t.id) { modelo.escolher(item.id) } }
             item { exemplos() }
         }
-        Detalhes(t, modelo, aoExportar) { editando = true }
+        Detalhes(t, modelo, aoExportar, aoRever) { editando = true }
     }
 }
 
@@ -73,14 +73,14 @@ private fun Linha(t: Trajeto, ativo: Boolean, aoTocar: () -> Unit) {
             Rotulo("${bar(t.picoTurbo)} bar", 20.dp, cor = Cores.Texto)
         }
         val partes = listOfNotNull(
-            tempo(t.duracaoMs ?: 0), "SIMULADO".takeIf { t.simulado }, t.combustivel?.rotulo, t.etiqueta.uppercase().ifEmpty { null },
+            tempo(t.duracaoMs ?: 0), "SIMULADO".takeIf { t.simulado }, t.medidas.kmPorLitro?.let { "${decimal(it)} KM/L" }, t.etiqueta.uppercase().ifEmpty { null },
         )
         Rotulo(partes.joinToString(" · "), 15.dp)
     }
 }
 
 @Composable
-private fun Detalhes(t: Trajeto, modelo: AnalisesViewModel, aoExportar: (Trajeto) -> Unit, aoEditar: () -> Unit) {
+private fun Detalhes(t: Trajeto, modelo: AnalisesViewModel, aoExportar: (Trajeto) -> Unit, aoRever: (Trajeto) -> Unit, aoEditar: () -> Unit) {
     var excluindo by remember(t.id) { mutableStateOf(false) }
     val mensagem by modelo.mensagem.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -97,11 +97,14 @@ private fun Detalhes(t: Trajeto, modelo: AnalisesViewModel, aoExportar: (Trajeto
         }
         if (t.zeroEstimado) Texto("Pressão com zero estimado em 101 kPa: a atmosférica não foi medida.", tamanho = 15.dp, cor = Cores.Pressao)
         if (t.interrompido) Texto("Gravação interrompida. Está aqui tudo que foi salvo até ali.", tamanho = 15.dp, cor = Cores.Pressao)
-        Row(Modifier.padding(top = 4.dp), Arrangement.spacedBy(8.dp)) {
-            for (c in Combustivel.entries) {
-                Botao(c.rotulo, ativo = t.combustivel == c) { modelo.mudarCombustivel(t.id, if (t.combustivel == c) null else c) }
-            }
-        }
+        val m = t.medidas
+        if (m.litros != null) {
+            Rotulo("COMBUSTÍVEL", 16.dp, Modifier.padding(top = 6.dp))
+            val partes = listOfNotNull(
+                m.kmPorLitro?.let { "${decimal(it)} km/l" }, m.distanciaKm?.let { "${decimal(it)} km" }, "${decimal(m.litros, 2)} L", t.custo?.let { reais(it) },
+            )
+            Rotulo(partes.joinToString(" · "), 20.dp, cor = Cores.Texto)
+        } else m.distanciaKm?.let { Rotulo("${decimal(it)} km, sem leitura confiável de consumo", 18.dp, Modifier.padding(top = 6.dp)) }
         val notas = listOf(t.etiqueta.takeIf { it.isNotEmpty() }?.let { "Etiqueta: $it" }, t.observacoes.ifEmpty { null }).filterNotNull()
         if (notas.isNotEmpty()) Texto(notas.joinToString("\n"), Modifier.padding(vertical = 4.dp), cor = Cores.Texto)
         Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(8.dp)) {
@@ -109,7 +112,8 @@ private fun Detalhes(t: Trajeto, modelo: AnalisesViewModel, aoExportar: (Trajeto
                 Botao("EXCLUIR DE VEZ") { modelo.excluir(t.id) }
                 Botao("CANCELAR") { excluindo = false }
             } else {
-                Botao("OBSERVAÇÕES", aoTocar = aoEditar)
+                Botao("REVER", cor = Cores.Pressao) { aoRever(t) }
+                Botao("ANOTAR", aoTocar = aoEditar)
                 Botao("EXPORTAR CSV") { modelo.limparMensagem(); aoExportar(t) }
                 Botao("EXCLUIR") { excluindo = true }
             }

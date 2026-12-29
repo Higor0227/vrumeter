@@ -5,15 +5,22 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import br.vrumeter.nucleo.Fatia
 import br.vrumeter.nucleo.LadoComparado
 import br.vrumeter.nucleo.Leitura
 import br.vrumeter.nucleo.MapaTurbo
 import br.vrumeter.nucleo.PontoCvt
+import br.vrumeter.nucleo.Recorde
+import br.vrumeter.nucleo.Replay
 import br.vrumeter.nucleo.RespostaTurbo
+import br.vrumeter.nucleo.Saude
 import br.vrumeter.nucleo.SeriesCalor
+import br.vrumeter.nucleo.avaliarSaude
 import br.vrumeter.nucleo.compararLado
 import br.vrumeter.nucleo.csv
+import br.vrumeter.nucleo.impressaoDigital
 import br.vrumeter.nucleo.pontosCvt
+import br.vrumeter.nucleo.recordes
 import br.vrumeter.nucleo.reduzir
 import br.vrumeter.nucleo.respostaTurbo
 import br.vrumeter.nucleo.seriesCalor
@@ -37,7 +44,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.ConcurrentHashMap
 
-class AnaliseDoTrajeto(val trajeto: Trajeto, val cvt: List<PontoCvt>, val resposta: RespostaTurbo, val calor: SeriesCalor)
+class AnaliseDoTrajeto(val trajeto: Trajeto, val cvt: List<PontoCvt>, val resposta: RespostaTurbo, val calor: SeriesCalor, val impressao: List<Fatia?>)
 
 /** Um trajeto ou um grupo deles, escolhido para um lado da comparação. */
 data class Lado(val rotulo: String, val ids: List<Long>)
@@ -79,10 +86,21 @@ class AnalisesViewModel(app: Application) : AndroidViewModel(app) {
                     val calor = seriesCalor(leituras)
                     AnaliseDoTrajeto(
                         it, pontosCvt(leituras), respostaTurbo(leituras),
-                        SeriesCalor(reduzir(calor.ar, 400), reduzir(calor.turbo, 400), reduzir(calor.avanco, 400)),
+                        SeriesCalor(reduzir(calor.ar, 400), reduzir(calor.turbo, 400), reduzir(calor.avanco, 400), calor.externo),
+                        impressaoDigital(leituras),
                     )
                 }
             }.estado(null)
+
+    /** Do mais antigo ao mais novo, para o último ser comparado com o costume. */
+    val saude: StateFlow<List<Saude>?> = comparaveis.map<_, List<Saude>?> { l -> avaliarSaude(l.reversed().map { it.medidas }) }.estado(null)
+
+    val recordes: StateFlow<List<Recorde<Trajeto>>?> = comparaveis.map<_, List<Recorde<Trajeto>>?> { l -> recordes(l) { it.resumo } }.estado(null)
+
+    suspend fun replay(id: Long): Pair<Trajeto, Replay>? = withContext(Dispatchers.Default) {
+        val t = repositorio.trajeto(id) ?: return@withContext null
+        t to Replay(repositorio.leituras(id).filter { it.instanteMs <= (t.duracaoMs ?: 0) }, t.simulado, central.limites.value)
+    }
 
     private val mapas = ConcurrentHashMap<Long, MapaTurbo>()
     val mapa: StateFlow<Pair<Int, MapaTurbo>?> = comparaveis.map { l -> l.map { it.id } }.distinctUntilChanged().mapLatest { ids ->
@@ -117,7 +135,6 @@ class AnalisesViewModel(app: Application) : AndroidViewModel(app) {
     val mensagem: StateFlow<String?> = _mensagem
     fun limparMensagem() { _mensagem.value = null }
 
-    fun mudarCombustivel(id: Long, c: Combustivel?) { viewModelScope.launch { repositorio.mudarCombustivel(id, c) } }
     fun mudarTextos(id: Long, etiqueta: String, observacoes: String) {
         viewModelScope.launch { repositorio.mudarTextos(id, etiqueta, observacoes) }
     }

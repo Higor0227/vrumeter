@@ -52,7 +52,7 @@ fun TelaTurbo(painel: Painel, agoraMs: Long, limites: Limites) {
             Spacer(Modifier.width(28.dp))
         }
         Column(Modifier.weight(1f).fillMaxHeight().padding(vertical = 10.dp), Arrangement.SpaceBetween) {
-            if (painel.existe(Pid.RPM)) Giro(painel.ultimas[Pid.RPM], agoraMs, limites)
+            if (painel.existe(Pid.RPM)) Giro(painel.ultimas[Pid.RPM], agoraMs, limites, painel.pronto)
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                 if (painel.existe(Pid.CARGA)) Medida("CARGA", "%", painel.ultimas[Pid.CARGA], agoraMs, 78.dp)
                 if (painel.existe(Pid.VELOCIDADE)) Medida("VELOCIDADE", "km/h", painel.ultimas[Pid.VELOCIDADE], agoraMs, 78.dp)
@@ -157,7 +157,7 @@ private fun anguloTurbo(bar: Double): Float =
     (150 + 240 * ((bar.coerceIn(TURBO_MIN, TURBO_MAX) - TURBO_MIN) / (TURBO_MAX - TURBO_MIN))).toFloat()
 
 @Composable
-private fun Giro(leitura: Leitura?, agoraMs: Long, limites: Limites) {
+private fun Giro(leitura: Leitura?, agoraMs: Long, limites: Limites, pronto: Boolean?) {
     val velha = leitura?.velha(agoraMs) ?: true
     val alto = !velha && leitura.valor >= limites.giroAlerta
     val nivel = animateFloatAsState(
@@ -172,6 +172,7 @@ private fun Giro(leitura: Leitura?, agoraMs: Long, limites: Limites) {
             NumeroFixo(inteiro(leitura?.valor), 112.dp, cor = cor, celulas = 4)
             Column(Modifier.padding(start = 10.dp, bottom = 18.dp)) {
                 if (leitura != null && velha) Idade(leitura, agoraMs)
+                else if (pronto == false) Rotulo("FRIO, VÁ LEVE", 20.dp, cor = Cores.Vacuo)
                 Rotulo("rpm", 26.dp)
             }
         }
