@@ -48,7 +48,7 @@ data class Painel(
         }
     }
 
-    private fun novoTrajeto() = copy(picoTurbo = null, aquecidoEmMs = null, faixaAgua = null)
+    private fun novoTrajeto() = copy(picoTurbo = null, aquecidoEmMs = null)
 
     private fun comTurbo(nova: Leitura): Painel {
         val ponto = Ponto(nova.instanteMs, turboBar(nova.valor, referencia))

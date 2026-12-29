@@ -48,6 +48,11 @@ class PainelTest {
         assertEquals(2, assertNotNull(p.aquecidoEmMs))
     }
 
+    @Test fun `nova partida nao apaga a faixa da agua ja lida`() {
+        val p = Painel().com(Pid.AGUA, 27.0, 0).com(Pid.RPM, 0.0, 1).com(Pid.RPM, 900.0, 2)
+        assertEquals(Faixa.FRIO, p.faixaAgua)
+    }
+
     @Test fun `faixa de temperatura tem histerese`() {
         assertEquals(Faixa.FRIO, classificar(74.0, 75.0, 108.0, Faixa.FRIO))
         assertEquals(Faixa.IDEAL, classificar(74.0, 75.0, 108.0, Faixa.IDEAL))

@@ -136,11 +136,9 @@ private fun Manometro(painel: Painel, agoraMs: Long, modifier: Modifier) {
                 }
             }
             Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    NumeroFixo(bar(painel.turbo?.valor), 76.dp, cor = if (velha) Cores.Velho else Cores.Texto, celulas = 5)
-                    Rotulo("bar", 24.dp, Modifier.padding(start = 6.dp, bottom = 12.dp))
-                }
+                NumeroFixo(bar(painel.turbo?.valor), 76.dp, cor = if (velha) Cores.Velho else Cores.Texto, celulas = 5)
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Rotulo("bar", 24.dp, Modifier.padding(end = 14.dp))
                     when {
                         leitura != null && velha -> Idade(leitura, agoraMs)
                         painel.picoTurbo != null -> Rotulo("PICO ${bar(painel.picoTurbo?.valor)}", 24.dp, cor = Cores.Alerta)
