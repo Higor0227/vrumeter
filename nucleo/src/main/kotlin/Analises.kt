@@ -85,7 +85,8 @@ const val INCERTEZA_MAXIMA_S = 0.4
 /**
  * Procura pisadas rápidas e mantidas, contadas a partir do repouso do pedal, e mede até 80% da
  * maior pressão dos 4 s seguintes. O repouso não é zero: no 208 o pedal solto marca 7,8%, e com
- * 48% a carga já chega a 100%. Os dois instantes só são conhecidos dentro do intervalo
+ * 48% a carga já chega a 100%. A pisada começa quando o pedal sai do repouso, não quando chega
+ * ao fundo. Os dois instantes só são conhecidos dentro do intervalo
  * entre duas leituras, e daí sai a incerteza.
  */
 fun respostaTurbo(leituras: List<Leitura>): RespostaTurbo {
@@ -98,9 +99,11 @@ fun respostaTurbo(leituras: List<Leitura>): RespostaTurbo {
     val eventos = mutableListOf<Resposta>()
     var descartadas = 0
     var solto: Leitura? = null
+    var saida: Leitura? = null
     for ((i, p) in pedal.withIndex()) {
-        if (p.valor < repouso + 10) { solto = p; continue }
+        if (p.valor < repouso + 10) { solto = p; saida = null; continue }
         val antes = solto ?: continue
+        val saiu = saida ?: p.also { saida = it }
         if (p.valor < repouso + 25) continue
         solto = null
         // Pisada gradual mediria o pé do motorista, não o turbo. Uma leitura no meio do curso é normal.
@@ -114,7 +117,7 @@ fun respostaTurbo(leituras: List<Leitura>): RespostaTurbo {
         if (alvo < 0.24 || inicio.turbo!! > alvo - 0.2) continue
         val chegou = janela.first { it.turbo!! >= alvo }
         val abaixo = pressao.last { it.instanteMs < chegou.instanteMs }
-        val minimo = (abaixo.instanteMs - p.instanteMs).coerceAtLeast(0) / 1000.0
+        val minimo = (abaixo.instanteMs - saiu.instanteMs).coerceAtLeast(0) / 1000.0
         val maximo = (chegou.instanteMs - antes.instanteMs) / 1000.0
         val incerteza = (maximo - minimo) / 2
         if (incerteza > INCERTEZA_MAXIMA_S) { descartadas++; continue }
