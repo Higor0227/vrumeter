@@ -87,10 +87,10 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** O painel foi desenhado para 880 x 400 dp; telas menores ou maiores recebem o mesmo desenho em escala. */
+/** O painel foi desenhado para 880 x 400 dp; telas menores ou maiores recebem o mesmo desenho em escala, já sem o recorte da câmera. */
 @Composable
 private fun NaEscalaDaTela(conteudo: @Composable () -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize().background(Cores.Fundo)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Cores.Fundo).windowInsetsPadding(WindowInsets.displayCutout)) {
         val escala = minOf(maxWidth / 880.dp, maxHeight / 400.dp).coerceIn(0.6f, 2f)
         val densidade = LocalDensity.current
         CompositionLocalProvider(
@@ -141,7 +141,7 @@ private fun Instrumentos(central: Central) {
 
     val paginas = rememberPagerState { Telas.size }
     val escopo = rememberCoroutineScope()
-    Column(Modifier.fillMaxSize().background(Cores.Fundo).windowInsetsPadding(WindowInsets.displayCutout)) {
+    Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Row {
                 Telas.forEachIndexed { i, nome ->
