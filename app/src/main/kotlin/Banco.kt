@@ -141,12 +141,12 @@ abstract class Banco : RoomDatabase() {
 
 private val PidPorCodigo = Pid.entries.associateBy { it.codigo }
 
-class Repositorio(private val dao: TrajetoDao, private val simulada: Boolean, private val relogio: Relogio) : Armazem {
+class Repositorio(private val dao: TrajetoDao, private val simulada: () -> Boolean, private val relogio: Relogio) : Armazem {
     val fechados: Flow<List<Trajeto>> = dao.fechados()
 
     override suspend fun abrir(inicioMs: Long): Long {
         val inicioEpoch = System.currentTimeMillis() - (relogio.agoraMs() - inicioMs)
-        return dao.inserir(Trajeto(inicioEpochMs = inicioEpoch, simulado = simulada))
+        return dao.inserir(Trajeto(inicioEpochMs = inicioEpoch, simulado = simulada()))
     }
 
     override suspend fun gravar(trajeto: Long, leituras: List<Leitura>) = dao.inserir(leituras.map { it.amostra(trajeto) })

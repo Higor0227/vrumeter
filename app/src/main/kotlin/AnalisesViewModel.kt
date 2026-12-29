@@ -58,7 +58,9 @@ class AnalisesViewModel(app: Application) : AndroidViewModel(app) {
     val trajetos: StateFlow<List<Trajeto>?> = repositorio.fechados.map<_, List<Trajeto>?> { it }.estado(null)
 
     // Simulado e real nunca se misturam numa mesma análise.
-    private val comparaveis = repositorio.fechados.map { l -> l.filter { it.simulado == central.painel.value.simulada } }
+    private val comparaveis = combine(
+        repositorio.fechados, central.painel.map { it.simulada }.distinctUntilChanged(),
+    ) { l, simulada -> l.filter { it.simulado == simulada } }
 
     private val escolhido = MutableStateFlow<Long?>(null)
     fun escolher(id: Long) { escolhido.value = id }

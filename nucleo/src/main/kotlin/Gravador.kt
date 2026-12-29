@@ -54,7 +54,8 @@ class Gravador(private val armazem: Armazem, private val loteMs: Long = 1_000) {
         descarregar()
     }
 
-    suspend fun encerrar() = trava.withLock { fechar() }
+    /** Fecha e esquece o que veio antes, que pode ser de outra fonte. */
+    suspend fun encerrar() = trava.withLock { fechar(); antes.clear() }
 
     private suspend fun abrir(agoraMs: Long) {
         val inicio = antes.first().instanteMs

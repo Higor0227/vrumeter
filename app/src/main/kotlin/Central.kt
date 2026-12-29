@@ -19,15 +19,22 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import br.vrumeter.nucleo.AdaptadorFalso
+import br.vrumeter.nucleo.Diagnostico
+import br.vrumeter.nucleo.Diario
+import br.vrumeter.nucleo.FonteDeDados
+import br.vrumeter.nucleo.FonteElm327
 import br.vrumeter.nucleo.FonteSimulada
 import br.vrumeter.nucleo.Gravador
 import br.vrumeter.nucleo.Limites
+import br.vrumeter.nucleo.Painel
 import br.vrumeter.nucleo.Relogio
 import br.vrumeter.nucleo.Telemetria
 import br.vrumeter.nucleo.Variacao
 import br.vrumeter.nucleo.trajetoDeExemplo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
@@ -35,15 +42,23 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.io.OutputStream
+import java.time.LocalDateTime
 
 class VrumeterApp : Application() {
     val central by lazy { Central(this) }
 }
 
 /** Dona da fonte, do painel e da gravação. Vive no processo, e o serviço só o mantém de pé. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class Central(private val app: Application) {
     private val escopo = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val relogio = Relogio(SystemClock::elapsedRealtime)
@@ -53,10 +68,31 @@ class Central(private val app: Application) {
 
     /** Só a parte de simulação da interface usa isto; o resto fala com [Telemetria]. */
     val simulador = FonteSimulada(relogio)
-    val repositorio = Repositorio(Banco.abrir(app).trajetos(), simulador.simulada, relogio)
+    private val diario = Diario(relogio)
+    private val arquivoDiario = ArquivoDiario(app.filesDir)
+    val repositorio = Repositorio(Banco.abrir(app).trajetos(), { ligacao.value.fonte.simulada }, relogio)
     private val gravador = Gravador(repositorio)
-    private val telemetria = Telemetria(simulador, { limites.value }, gravador::receber)
-    val painel = telemetria.painel
+
+    /** Uma fonte escolhida e a telemetria que a acompanha. Trocar de fonte cria outra, com painel vazio. */
+    private class Ligacao(val origem: Origem, val fonte: FonteDeDados, val telemetria: Telemetria)
+
+    private fun ligar(o: Origem): Ligacao {
+        val fonte = when (o) {
+            Origem.Simulacao -> simulador
+            Origem.Teste -> FonteElm327(AdaptadorFalso(relogio, pedacos = 3), relogio, diario, simulada = true)
+            is Origem.Adaptador -> FonteElm327(ConectorBluetooth(app, o.endereco), relogio, diario)
+        }
+        return Ligacao(o, fonte, Telemetria(fonte, { limites.value }, gravador::receber))
+    }
+
+    private val ligacao = MutableStateFlow(ligar(ajustes.origem))
+    private fun <T> daLigacao(fluxo: (Ligacao) -> StateFlow<T>): StateFlow<T> =
+        ligacao.flatMapLatest { fluxo(it) }.stateIn(escopo, SharingStarted.Eagerly, fluxo(ligacao.value).value)
+
+    val origem: StateFlow<Origem> = daLigacao { MutableStateFlow(it.origem) }
+    val painel: StateFlow<Painel> = daLigacao { it.telemetria.painel }
+    /** Null na simulação, que não passa por adaptador. */
+    val diagnostico: StateFlow<Diagnostico?> = daLigacao { (it.fonte as? FonteElm327)?.diagnostico ?: MutableStateFlow(null) }
     val gravandoDesdeMs = gravador.inicioMs
 
     private val _segundoPlano = MutableStateFlow(true)
@@ -80,13 +116,44 @@ class Central(private val app: Application) {
 
     fun aoFecharTela() { visivel = false }
 
+    /** Fecha o trajeto da fonte atual antes de passar para a outra, para uma nunca entrar no trajeto da outra. */
+    @Synchronized
+    fun mudarOrigem(nova: Origem) {
+        if (nova == ligacao.value.origem) return
+        ajustes.salvarOrigem(nova)
+        val atual = trabalho
+        val anterior = encerramento
+        trabalho = escopo.launch {
+            anterior?.join()
+            atual?.cancelAndJoin()
+            gravador.encerrar()
+            ligacao.value = ligar(nova)
+            executar()
+        }
+        _segundoPlano.value = ServicoTelemetria.iniciar(app)
+    }
+
+    val diarioVazio: Boolean get() = arquivoDiario.vazio
+    fun exportarDiario(saida: OutputStream) { guardarDiario(); arquivoDiario.exportar(saida) }
+    private fun guardarDiario() = try {
+        arquivoDiario.acrescentar(diario.retirar())
+    } catch (e: IOException) {
+        // Sem espaço, por exemplo: o log é auxiliar e não pode derrubar a leitura.
+        Log.w("Vrumeter", "Falha ao guardar o log", e)
+    }
+
     private suspend fun executar() = coroutineScope {
         recuperacao.join()
-        launch { telemetria.executar() }
+        if (ligacao.value.fonte is FonteElm327) diario.anotar(
+            "# Vrumeter ${app.packageManager.getPackageInfo(app.packageName, 0).versionName}, Android ${Build.VERSION.RELEASE}, " +
+                "${LocalDateTime.now()}${if (ligacao.value.fonte.simulada) ", adaptador de teste" else ""}",
+        )
+        launch { ligacao.value.telemetria.executar() }
         var ociosoDesde = relogio.agoraMs()
         while (true) {
             delay(1_000)
             gravador.tique(relogio.agoraMs())
+            withContext(Dispatchers.IO) { guardarDiario() }
             if (visivel || gravandoDesdeMs.value != null) ociosoDesde = relogio.agoraMs()
             // Fora da tela e sem trajeto não há por que gastar bateria.
             if (relogio.agoraMs() - ociosoDesde > 60_000) { encerrar(); break }
@@ -102,6 +169,7 @@ class Central(private val app: Application) {
         encerramento = escopo.launch {
             atual?.cancelAndJoin()
             gravador.encerrar()
+            withContext(Dispatchers.IO) { guardarDiario() }
         }
     }
 
@@ -127,6 +195,18 @@ private class Ajustes(contexto: Context) {
     private val prefs = contexto.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
     private val _limites = MutableStateFlow(ler())
     val limites: StateFlow<Limites> = _limites.asStateFlow()
+
+    val origem: Origem
+        get() = when (val o = prefs.getString("origem", null)) {
+            null -> Origem.Simulacao
+            "teste" -> Origem.Teste
+            else -> Origem.Adaptador(o, prefs.getString("origemNome", null) ?: "Adaptador")
+        }
+
+    fun salvarOrigem(o: Origem) = prefs.edit {
+        putString("origem", when (o) { Origem.Simulacao -> null; Origem.Teste -> "teste"; is Origem.Adaptador -> o.endereco })
+        putString("origemNome", (o as? Origem.Adaptador)?.nome)
+    }
 
     private fun ler(): Limites {
         val p = Limites()
@@ -170,7 +250,8 @@ class ServicoTelemetria : Service() {
             return START_NOT_STICKY
         }
         if (observador == null) observador = escopo.launch {
-            central.gravandoDesdeMs.collect { inicio ->
+            // A troca de fonte também muda o aviso.
+            combine(central.gravandoDesdeMs, central.origem) { inicio, _ -> inicio }.collect { inicio ->
                 getSystemService(NotificationManager::class.java).notify(AVISO, aviso(inicio != null, inicio))
             }
         }

@@ -5,7 +5,8 @@ Telemetria de motor via OBD2 para Android (Peugeot 208 T200). Falar com o usuár
 ## Estado
 - Etapa 1 (simulador, ícone, telas 1 a 3): pronta.
 - Etapa 2 (gravação, trajetos, telas 4 a 9, ajustes): pronta.
-- Próximas: 3 ELM327 real e diagnóstico; 4 ajustes com log do carro.
+- Etapa 3 (ELM327, diagnóstico, log): pronta com adaptador falso. Falta o adaptador real e o carro.
+- Próxima: 4 ajustes com log do carro.
 - Parar ao fim de cada etapa e esperar ok. Nunca dizer que funciona no 208 antes do teste no carro.
 
 ## Build
@@ -22,7 +23,11 @@ Telemetria de motor via OBD2 para Android (Peugeot 208 T200). Falar com o usuár
 - Esquema do banco em `app/schemas`: mudou entidade, subir a versão e escrever migração.
 
 ## Decisões
-- Somente leitura no carro: AT de configuração e modo 01, lista fechada (Etapa 3, com teste de recusa).
+- Somente leitura no carro: `Comando` é um enum com 6 AT de configuração e PIDs do modo 01, e `Canal` só aceita esse tipo. `ComandoTest` prova a recusa do resto. Nunca acrescentar outro modo.
+- Só `ConectorBluetooth` escreve no socket. `AdaptadorFalso` imita o ELM327 nos testes e no app (ADAPTADOR DE TESTE, conta como simulado).
+- Um comando por vez até o ">". Após tempo esgotado ou resposta de outro PID, descarta até haver silêncio: resposta atrasada nunca vira valor.
+- Carro mudo (NO DATA, UNABLE TO CONNECT) mantém o Bluetooth e volta a procurar. Adaptador mudo ou queda reconecta em 1, 2, 4, 8, 16, 30 s.
+- Trocar de fonte fecha o trajeto e esvazia o gravador antes. Log em `files/diario.txt`, até 8 MB por arquivo, sem endereço nem nome do adaptador.
 - PID não aceito some da tela, sem leitura mostra "—", dado velho fica cinza com a idade. Nunca zero no lugar.
 - Gráficos em degraus: não interpolar entre leituras. O ponteiro anima até a última leitura e para.
 - Vermelho só para pico e alerta. Limites são valores iniciais nossos, não oficiais da Peugeot.
