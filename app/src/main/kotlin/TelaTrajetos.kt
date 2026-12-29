@@ -1,7 +1,5 @@
 package br.vrumeter.app
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,9 +34,11 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 private val DataArquivo = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm").withZone(ZoneId.systemDefault())
+val Trajeto.arquivoCsv: String
+    get() = "vrumeter_${DataArquivo.format(Instant.ofEpochMilli(inicioEpochMs))}${if (simulado) "_simulado" else ""}.csv"
 
 @Composable
-fun TelaTrajetos(modelo: AnalisesViewModel, simulada: Boolean) {
+fun TelaTrajetos(modelo: AnalisesViewModel, simulada: Boolean, aoExportar: (Trajeto) -> Unit) {
     val trajetos by modelo.trajetos.collectAsStateWithLifecycle()
     val atual by modelo.selecionado.collectAsStateWithLifecycle()
     var editando by rememberSaveable { mutableStateOf(false) }
@@ -58,7 +58,7 @@ fun TelaTrajetos(modelo: AnalisesViewModel, simulada: Boolean) {
             items(lista, key = { it.id }) { item -> Linha(item, item.id == t.id) { modelo.escolher(item.id) } }
             item { exemplos() }
         }
-        Detalhes(t, modelo) { editando = true }
+        Detalhes(t, modelo, aoExportar) { editando = true }
     }
 }
 
@@ -73,19 +73,16 @@ private fun Linha(t: Trajeto, ativo: Boolean, aoTocar: () -> Unit) {
             Rotulo("${bar(t.picoTurbo)} bar", 20.dp, cor = Cores.Texto)
         }
         val partes = listOfNotNull(
-            tempo(t.duracaoMs ?: 0), t.combustivel?.rotulo, t.etiqueta.uppercase().ifEmpty { null }, "SIMULADO".takeIf { t.simulado },
+            tempo(t.duracaoMs ?: 0), "SIMULADO".takeIf { t.simulado }, t.combustivel?.rotulo, t.etiqueta.uppercase().ifEmpty { null },
         )
         Rotulo(partes.joinToString(" · "), 15.dp)
     }
 }
 
 @Composable
-private fun Detalhes(t: Trajeto, modelo: AnalisesViewModel, aoEditar: () -> Unit) {
+private fun Detalhes(t: Trajeto, modelo: AnalisesViewModel, aoExportar: (Trajeto) -> Unit, aoEditar: () -> Unit) {
     var excluindo by remember(t.id) { mutableStateOf(false) }
     val mensagem by modelo.mensagem.collectAsStateWithLifecycle()
-    val exportar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        if (uri != null) modelo.exportar(t, uri)
-    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
             Dado("PICO DE TURBO", bar(t.picoTurbo), "bar", t.picoTurboMs)
@@ -113,11 +110,7 @@ private fun Detalhes(t: Trajeto, modelo: AnalisesViewModel, aoEditar: () -> Unit
                 Botao("CANCELAR") { excluindo = false }
             } else {
                 Botao("OBSERVAÇÕES", aoTocar = aoEditar)
-                Botao("EXPORTAR CSV") {
-                    modelo.limparMensagem()
-                    val origem = if (t.simulado) "_simulado" else ""
-                    exportar.launch("vrumeter_${DataArquivo.format(Instant.ofEpochMilli(t.inicioEpochMs))}$origem.csv")
-                }
+                Botao("EXPORTAR CSV") { modelo.limparMensagem(); aoExportar(t) }
                 Botao("EXCLUIR") { excluindo = true }
             }
         }

@@ -172,6 +172,8 @@ class Repositorio(private val dao: TrajetoDao, private val simulada: Boolean, pr
         }
     }
 
+    suspend fun trajeto(id: Long): Trajeto? = dao.trajeto(id)
+
     suspend fun leituras(id: Long): List<Leitura> =
         dao.amostras(id).mapNotNull { a -> PidPorCodigo[a.pid]?.let { Leitura(it, a.valor, a.instanteMs) } }
 

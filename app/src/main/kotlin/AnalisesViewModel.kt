@@ -127,10 +127,11 @@ class AnalisesViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { try { central.criarExemplos() } finally { criando = false } }
     }
 
-    fun exportar(trajeto: Trajeto, destino: Uri) {
+    fun exportar(id: Long, destino: Uri) {
         viewModelScope.launch {
             _mensagem.value = try {
-                val leituras: List<Leitura> = repositorio.leituras(trajeto.id)
+                val trajeto = repositorio.trajeto(id) ?: throw IOException("trajeto excluído")
+                val leituras: List<Leitura> = repositorio.leituras(id)
                 withContext(Dispatchers.IO) {
                     val saida = getApplication<Application>().contentResolver.openOutputStream(destino, "wt") ?: throw IOException("sem saída")
                     saida.bufferedWriter().use { w ->

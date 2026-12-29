@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +51,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import br.vrumeter.nucleo.Acesso
 import br.vrumeter.nucleo.Alerta
 import br.vrumeter.nucleo.acesso
@@ -101,7 +103,8 @@ private const val AVISO_AQUECIDO_MS = 10_000L
 
 @Composable
 private fun Instrumentos(central: Central) {
-    val painel by central.painel.collectAsStateWithLifecycle()
+    // Sem pausar com a tela: na volta, um painel antigo pareceria velocidade desconhecida e bloquearia as análises.
+    val painel by central.painel.collectAsState()
     val fase by central.simulador.fase.collectAsStateWithLifecycle()
     val estacionada by central.simulador.estacionada.collectAsStateWithLifecycle()
     val limites by central.limites.collectAsStateWithLifecycle()
@@ -126,6 +129,18 @@ private fun Instrumentos(central: Central) {
     val velocidadeConhecida = painel.acesso(agoraMs, false) != Acesso.SEM_VELOCIDADE
     // A confirmação vale só para esta visita e só enquanto não houver velocidade.
     LaunchedEffect(analisando, velocidadeConhecida) { if (!analisando || velocidadeConhecida) passageiro = false }
+    // Na simulação, abrir as análises com o carro parado estaciona, para o próximo trecho não fechar a tela.
+    LaunchedEffect(analisando) { if (analisando && painel.simulada && acesso == Acesso.LIBERADO) central.simulador.estacionar(true) }
+
+    // Fica fora da área bloqueável: a resposta do seletor de arquivos chega antes de a velocidade se atualizar.
+    val analises = viewModel<AnalisesViewModel>()
+    var exportando by rememberSaveable { mutableStateOf<Long?>(null) }
+    val destino = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        val id = exportando
+        if (uri != null && id != null) analises.exportar(id, uri)
+        exportando = null
+    }
+    val exportar = { t: Trajeto -> exportando = t.id; destino.launch(t.arquivoCsv) }
     BackHandler(analisando) { analisando = false }
 
     val paginas = rememberPagerState { Telas.size }
@@ -159,7 +174,9 @@ private fun Instrumentos(central: Central) {
             }
         }
         if (analisando) Box(Modifier.weight(1f)) {
-            if (acesso == Acesso.LIBERADO) AreaAnalises(central, painel.simulada) { pedido.launch(ServicoTelemetria.permissoes.toTypedArray()) }
+            if (acesso == Acesso.LIBERADO) AreaAnalises(
+                central, analises, painel.simulada, exportar, { pedido.launch(ServicoTelemetria.permissoes.toTypedArray()) },
+            )
             else Bloqueio(
                 acesso, { analisando = false }, { passageiro = true },
                 if (painel.simulada) ({ central.simulador.estacionar(true) }) else null,

@@ -26,7 +26,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import br.vrumeter.nucleo.Acesso
 
 private enum class Secao(val rotulo: String) {
@@ -34,8 +33,9 @@ private enum class Secao(val rotulo: String) {
 }
 
 @Composable
-fun AreaAnalises(central: Central, simulada: Boolean, aoPermitir: () -> Unit) {
-    val modelo = viewModel<AnalisesViewModel>()
+fun AreaAnalises(
+    central: Central, modelo: AnalisesViewModel, simulada: Boolean, aoExportar: (Trajeto) -> Unit, aoPermitir: () -> Unit,
+) {
     var secao by rememberSaveable { mutableStateOf(Secao.TRAJETOS) }
     Row(Modifier.fillMaxSize()) {
         Column(Modifier.width(132.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
@@ -47,7 +47,7 @@ fun AreaAnalises(central: Central, simulada: Boolean, aoPermitir: () -> Unit) {
         }
         Box(Modifier.weight(1f).fillMaxHeight().padding(start = 20.dp, end = 20.dp, bottom = 8.dp)) {
             when (secao) {
-                Secao.TRAJETOS -> TelaTrajetos(modelo, simulada)
+                Secao.TRAJETOS -> TelaTrajetos(modelo, simulada, aoExportar)
                 Secao.MAPA -> {
                     val mapa by modelo.mapa.collectAsStateWithLifecycle()
                     mapa?.let { (quantos, m) -> TelaMapa(quantos, m) } ?: Vazio("Somando os trajetos…")
