@@ -1,9 +1,13 @@
 package br.vrumeter.app
 
+import android.content.Context
+import android.content.Intent
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -43,6 +47,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Density
@@ -98,6 +103,10 @@ private fun NaEscalaDaTela(conteudo: @Composable () -> Unit) {
     }
 }
 
+/** Abre os ajustes do app: depois de uma recusa definitiva, o Android ignora novos pedidos. */
+private fun paginaDePermissoes(contexto: Context) =
+    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", contexto.packageName, null))
+
 private val Telas = listOf("TURBO", "AO VIVO", "TEMPERATURAS")
 private const val AVISO_AQUECIDO_MS = 10_000L
 
@@ -106,6 +115,7 @@ private fun Instrumentos(central: Central) {
     // Sem pausar com a tela: na volta, um painel antigo pareceria velocidade desconhecida e bloquearia as análises.
     val painel by central.painel.collectAsState()
     val fase by central.simulador.fase.collectAsStateWithLifecycle()
+    val contexto = LocalContext.current
     val estacionada by central.simulador.estacionada.collectAsStateWithLifecycle()
     val limites by central.limites.collectAsStateWithLifecycle()
     val gravandoDesde by central.gravandoDesdeMs.collectAsStateWithLifecycle()
@@ -175,7 +185,7 @@ private fun Instrumentos(central: Central) {
         }
         if (analisando) Box(Modifier.weight(1f)) {
             if (acesso == Acesso.LIBERADO) AreaAnalises(
-                central, analises, painel.simulada, exportar, { pedido.launch(ServicoTelemetria.permissoes.toTypedArray()) },
+                central, analises, painel.simulada, exportar, { contexto.startActivity(paginaDePermissoes(contexto)) },
             )
             else Bloqueio(
                 acesso, { analisando = false }, { passageiro = true },

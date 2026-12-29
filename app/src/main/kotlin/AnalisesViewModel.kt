@@ -72,7 +72,8 @@ class AnalisesViewModel(app: Application) : AndroidViewModel(app) {
             .distinctUntilChanged { a, b -> a?.id == b?.id }
             .mapLatest { t ->
                 t?.let {
-                    val leituras = repositorio.leituras(it.id)
+                    // O banco guarda uma folga depois do último giro, que não faz parte do trajeto.
+                    val leituras = repositorio.leituras(it.id).filter { l -> l.instanteMs <= (it.duracaoMs ?: 0) }
                     val calor = seriesCalor(leituras)
                     AnaliseDoTrajeto(
                         it, pontosCvt(leituras), respostaTurbo(leituras),
