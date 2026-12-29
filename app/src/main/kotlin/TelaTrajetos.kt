@@ -38,14 +38,14 @@ val Trajeto.arquivoCsv: String
     get() = "vrumeter_${DataArquivo.format(Instant.ofEpochMilli(inicioEpochMs))}${if (simulado) "_simulado" else ""}.csv"
 
 @Composable
-fun TelaTrajetos(modelo: AnalisesViewModel, simulada: Boolean, aoExportar: (Trajeto) -> Unit) {
+fun TelaTrajetos(modelo: AnalisesViewModel, simulada: Boolean, gravacao: Boolean, aoExportar: (Trajeto) -> Unit) {
     val trajetos by modelo.trajetos.collectAsStateWithLifecycle()
     val atual by modelo.selecionado.collectAsStateWithLifecycle()
     var editando by rememberSaveable { mutableStateOf(false) }
     val lista = trajetos ?: return
     val exemplos = @Composable { if (simulada) Botao("CRIAR 3 EXEMPLOS", aoTocar = modelo::criarExemplos) }
     if (lista.isEmpty()) {
-        Vazio("Nenhum trajeto ainda. A gravação começa sozinha quando o motor liga.") { exemplos() }
+        Vazio(if (gravacao) "Nenhum trajeto ainda. A gravação começa sozinha quando o motor liga." else "Nenhum trajeto. A gravação está desligada em AJUSTES.") { exemplos() }
         return
     }
     val t = atual ?: return

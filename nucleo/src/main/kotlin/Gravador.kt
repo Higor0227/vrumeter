@@ -20,12 +20,19 @@ interface Armazem {
  * Abre o trajeto quando o motor gira e fecha após [ESPERA_FIM_MS] sem giro.
  * Grava em lotes curtos: se o app morrer, perde no máximo o último lote.
  */
-class Gravador(private val armazem: Armazem, private val loteMs: Long = 1_000) {
+class Gravador(private val armazem: Armazem, private val loteMs: Long = 1_000, ligado: Boolean = true) {
     private class Aberto(val id: Long, val inicioMs: Long, var ultimoGiroMs: Long)
 
     private val _inicioMs = MutableStateFlow<Long?>(null)
     /** Começo do trajeto em gravação, ou null. */
     val inicioMs: StateFlow<Long?> = _inicioMs.asStateFlow()
+
+    private val _ligado = MutableStateFlow(ligado)
+    /** Escolha do usuário. Desligado, nada é guardado e o painel segue ao vivo. */
+    val ligado: StateFlow<Boolean> = _ligado.asStateFlow()
+
+    /** Desligar fecha o trajeto na próxima leitura ou tique. Religar com o motor girando abre outro. */
+    fun ligar(v: Boolean) { _ligado.value = v }
 
     private val trava = Mutex()
     private var aberto: Aberto? = null
@@ -33,6 +40,7 @@ class Gravador(private val armazem: Armazem, private val loteMs: Long = 1_000) {
     private val pendentes = mutableListOf<Leitura>()
 
     suspend fun receber(leitura: Leitura) = trava.withLock {
+        if (!ligado.value) return@withLock parar()
         fecharSeParado(leitura.instanteMs)
         val girando = leitura.pid == Pid.RPM && leitura.valor > 0
         val atual = aberto
@@ -50,12 +58,15 @@ class Gravador(private val armazem: Armazem, private val loteMs: Long = 1_000) {
 
     /** Chamar periodicamente: fecha o trajeto mesmo que a fonte tenha parado de responder. */
     suspend fun tique(agoraMs: Long) = trava.withLock {
+        if (!ligado.value) return@withLock parar()
         fecharSeParado(agoraMs)
         descarregar()
     }
 
     /** Fecha e esquece o que veio antes, que pode ser de outra fonte. */
-    suspend fun encerrar() = trava.withLock { fechar(); antes.clear() }
+    suspend fun encerrar() = trava.withLock { parar() }
+
+    private suspend fun parar() { fechar(); antes.clear() }
 
     private suspend fun abrir(agoraMs: Long) {
         val inicio = antes.first().instanteMs

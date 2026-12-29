@@ -35,6 +35,7 @@ Telemetria de motor via OBD2 para Android (Peugeot 208 T200). Falar com o usuár
 - Vermelho só para pico e alerta. Limites são valores iniciais nossos, não oficiais da Peugeot.
 - Tamanhos de texto em dp, com o painel desenhado para 880 x 400 dp e escalado à tela.
 - Trajeto: abre com giro, fecha após 2 min sem giro, grava em lotes de 1 s, aberto órfão é recuperado na abertura.
+- Gravação liga e desliga em AJUSTES (`Gravador.ligado`, lembrada). Desligar fecha o trajeto; as telas ao vivo continuam.
 - O banco guarda leituras cruas. Turbo e resumo são calculados; simulado e real nunca se misturam numa análise.
 - `quadros()` junta grandezas rápidas pela leitura mais próxima, no máximo a 0,5 s. Carga atrasada distorce o mapa.
 - Resposta do turbo não calcula com incerteza acima de ±0,4 s. O pedal é lido em ciclos alternados por causa disso.

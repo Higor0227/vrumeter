@@ -16,10 +16,25 @@ import androidx.compose.ui.unit.dp
 import br.vrumeter.nucleo.Limites
 
 @Composable
-fun TelaAjustes(limites: Limites, segundoPlano: Boolean, aoMudar: (Limites) -> Unit, aoPermitir: () -> Unit) {
+fun TelaAjustes(
+    limites: Limites, segundoPlano: Boolean, gravacao: Boolean,
+    aoGravar: (Boolean) -> Unit, aoMudar: (Limites) -> Unit, aoPermitir: () -> Unit,
+) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Titulo("AJUSTES", "Valores iniciais do Vrumeter para os alertas. Não são limites oficiais da Peugeot.")
-        if (!segundoPlano) Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Texto("Gravar trajetos", tamanho = 20.dp, cor = Cores.Texto)
+                Texto(
+                    if (gravacao) "Começa sozinha quando o motor liga. Desligar encerra e guarda o trajeto atual."
+                    else "Nada é guardado. As telas ao vivo continuam funcionando.",
+                    tamanho = 16.dp,
+                )
+            }
+            Botao("LIGADA", ativo = gravacao) { aoGravar(true) }
+            Botao("DESLIGADA", ativo = !gravacao) { aoGravar(false) }
+        }
+        Titulo("ALERTAS", "Valores iniciais do Vrumeter para os alertas. Não são limites oficiais da Peugeot.")
+        if (!segundoPlano && gravacao) Row(verticalAlignment = Alignment.CenterVertically) {
             Texto("Sem a permissão de aparelhos próximos, só grava com o app aberto.", Modifier.weight(1f), cor = Cores.Pressao)
             Botao("PERMITIR", aoTocar = aoPermitir)
         }

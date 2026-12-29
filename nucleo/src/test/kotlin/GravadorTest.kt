@@ -65,4 +65,32 @@ class GravadorTest {
             assertTrue(t - (memoria.trajetos[0].lastOrNull()?.instanteMs ?: 0) <= 1_060)
         }
     }
+
+    @Test fun `desligar fecha o trajeto sem perder o que ja veio, e religar abre outro`() = runTest {
+        for (t in 0L..5_000 step 100) rpm(900.0, t)
+        gravador.ligar(false)
+        for (t in 5_100L..9_000 step 100) rpm(900.0, t)
+        assertNull(gravador.inicioMs.value)
+        assertEquals(mapOf(0L to 5_000L), memoria.fins)
+        assertEquals(51, memoria.trajetos.single().size)
+        gravador.ligar(true)
+        rpm(900.0, 9_100)
+        gravador.tique(9_200)
+        assertEquals(9_100, gravador.inicioMs.value)
+        assertEquals(1, memoria.trajetos[1].size)
+    }
+
+    @Test fun `desligar fecha mesmo sem chegar leitura`() = runTest {
+        rpm(900.0, 0)
+        gravador.ligar(false)
+        gravador.tique(500)
+        assertEquals(1, memoria.fins.size)
+    }
+
+    @Test fun `comecando desligado nao grava nada`() = runTest {
+        val g = Gravador(memoria, ligado = false)
+        for (t in 0L..5_000 step 100) g.receber(Leitura(Pid.RPM, 900.0, t))
+        g.tique(6_000)
+        assertTrue(memoria.trajetos.isEmpty())
+    }
 }
