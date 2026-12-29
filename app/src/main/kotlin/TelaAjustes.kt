@@ -26,7 +26,7 @@ fun TelaAjustes(
                 Texto("Gravar trajetos", tamanho = 20.dp, cor = Cores.Texto)
                 Texto(
                     if (gravacao) "Começa sozinha quando o motor liga. Desligar encerra e guarda o trajeto atual."
-                    else "Nada é guardado. As telas ao vivo continuam funcionando.",
+                    else "Nenhum trajeto é guardado. As telas ao vivo e o log continuam.",
                     tamanho = 16.dp,
                 )
             }
