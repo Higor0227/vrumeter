@@ -37,7 +37,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -57,9 +56,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import br.vrumeter.nucleo.Acesso
 import br.vrumeter.nucleo.Alerta
-import br.vrumeter.nucleo.acesso
 import br.vrumeter.nucleo.alertas
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -112,11 +109,9 @@ private const val AVISO_AQUECIDO_MS = 10_000L
 
 @Composable
 private fun Instrumentos(central: Central) {
-    // Sem pausar com a tela: na volta, um painel antigo pareceria velocidade desconhecida e bloquearia as análises.
-    val painel by central.painel.collectAsState()
+    val painel by central.painel.collectAsStateWithLifecycle()
     val fase by central.simulador.fase.collectAsStateWithLifecycle()
     val contexto = LocalContext.current
-    val estacionada by central.simulador.estacionada.collectAsStateWithLifecycle()
     val limites by central.limites.collectAsStateWithLifecycle()
     val gravandoDesde by central.gravandoDesdeMs.collectAsStateWithLifecycle()
     val pedido = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { central.aoAbrirTela() }
@@ -134,15 +129,6 @@ private fun Instrumentos(central: Central) {
     Sons(alertas, aqueceuAgora)
 
     var analisando by rememberSaveable { mutableStateOf(false) }
-    var passageiro by rememberSaveable { mutableStateOf(false) }
-    val acesso = painel.acesso(agoraMs, passageiro)
-    val velocidadeConhecida = painel.acesso(agoraMs, false) != Acesso.SEM_VELOCIDADE
-    // A confirmação vale só para esta visita e só enquanto não houver velocidade.
-    LaunchedEffect(analisando, velocidadeConhecida) { if (!analisando || velocidadeConhecida) passageiro = false }
-    // Na simulação, abrir as análises com o carro parado estaciona, para o próximo trecho não fechar a tela.
-    LaunchedEffect(analisando) { if (analisando && painel.simulada && acesso == Acesso.LIBERADO) central.simulador.estacionar(true) }
-
-    // Fica fora da área bloqueável: a resposta do seletor de arquivos chega antes de a velocidade se atualizar.
     val analises = viewModel<AnalisesViewModel>()
     var exportando by rememberSaveable { mutableStateOf<Long?>(null) }
     val destino = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
@@ -179,18 +165,10 @@ private fun Instrumentos(central: Central) {
             }
             // Com aviso na barra, o selo encolhe para os dois caberem.
             val comAviso = alertas.isNotEmpty() || aqueceuAgora
-            if (painel.simulada) Selo(if (comAviso) null else fase, if (estacionada) "Continuar a simulação" else "Pular para o próximo trecho") {
-                if (estacionada) central.simulador.estacionar(false) else central.simulador.pularTrecho()
-            }
+            if (painel.simulada) Selo(if (comAviso) null else fase, central.simulador::pularTrecho)
         }
         if (analisando) Box(Modifier.weight(1f)) {
-            if (acesso == Acesso.LIBERADO) AreaAnalises(
-                central, analises, painel.simulada, exportar, { contexto.startActivity(paginaDePermissoes(contexto)) },
-            )
-            else Bloqueio(
-                acesso, { analisando = false }, { passageiro = true },
-                if (painel.simulada) ({ central.simulador.estacionar(true) }) else null,
-            )
+            AreaAnalises(central, analises, painel.simulada, exportar) { contexto.startActivity(paginaDePermissoes(contexto)) }
         } else HorizontalPager(paginas, Modifier.weight(1f)) { pagina ->
             when (pagina) {
                 0 -> TelaTurbo(painel, agoraMs, limites)
@@ -201,10 +179,10 @@ private fun Instrumentos(central: Central) {
     }
 }
 
-/** Tocar no selo adianta a simulação até o próximo trecho, ou a retoma se estiver estacionada. */
+/** Tocar no selo adianta a simulação até o próximo trecho. */
 @Composable
-private fun Selo(fase: String?, acao: String, aoTocar: () -> Unit) {
-    Box(Modifier.fillMaxHeight().clickable(onClickLabel = acao, onClick = aoTocar), Alignment.Center) {
+private fun Selo(fase: String?, aoTocar: () -> Unit) {
+    Box(Modifier.fillMaxHeight().clickable(onClickLabel = "Pular para o próximo trecho", onClick = aoTocar), Alignment.Center) {
         Row(Modifier.border(2.dp, Cores.Pressao).padding(horizontal = 10.dp, vertical = 3.dp)) {
             Rotulo("SIMULADO", 20.dp, cor = Cores.Pressao)
             if (fase != null) Rotulo(" · $fase", 20.dp)

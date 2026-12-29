@@ -24,11 +24,6 @@ class FonteSimulada(
     val fase: StateFlow<String> = _fase.asStateFlow()
     private val saltos = AtomicInteger(0)
 
-    private val _estacionada = MutableStateFlow(false)
-    /** Carro parado com o motor desligado, e a simulação esperando para continuar. */
-    val estacionada: StateFlow<Boolean> = _estacionada.asStateFlow()
-    fun estacionar(sim: Boolean) { _estacionada.value = sim }
-
     /** Adianta a simulação até o começo do próximo trecho. */
     fun pularTrecho() { saltos.incrementAndGet() }
 
@@ -39,13 +34,12 @@ class FonteSimulada(
         while (true) {
             delay(msPorLeitura)
             val agora = relogio.agoraMs()
-            val parada = _estacionada.value
-            if (!parada) motor.avancarAte(motor.tempoS + (agora - anterior) / 1000.0)
+            motor.avancarAte(motor.tempoS + (agora - anterior) / 1000.0)
             anterior = agora
             repeat(saltos.getAndSet(0)) { motor.avancarAte(motor.inicioDaFase(motor.indiceFase + 1)) }
             if (motor.terminou) motor = MotorSimulado()
-            _fase.value = if (parada) "ESTACIONADO" else motor.fase.nome
-            escalonador.proximo(agora)?.let { emit(Leitura(it, if (parada) motor.valorDesligado(it) else motor.valor(it), agora)) }
+            _fase.value = motor.fase.nome
+            escalonador.proximo(agora)?.let { emit(Leitura(it, motor.valor(it), agora)) }
         }
     }
 }

@@ -4,7 +4,7 @@ Telemetria de motor via OBD2 para Android (Peugeot 208 T200). Falar com o usuár
 
 ## Estado
 - Etapa 1 (simulador, ícone, telas 1 a 3): pronta.
-- Etapa 2 (gravação, trajetos, telas 4 a 9, ajustes, bloqueio): pronta, aguardando ok do usuário.
+- Etapa 2 (gravação, trajetos, telas 4 a 9, ajustes): pronta.
 - Próximas: 3 ELM327 real e diagnóstico; 4 ajustes com log do carro.
 - Parar ao fim de cada etapa e esperar ok. Nunca dizer que funciona no 208 antes do teste no carro.
 
@@ -31,5 +31,5 @@ Telemetria de motor via OBD2 para Android (Peugeot 208 T200). Falar com o usuár
 - O banco guarda leituras cruas. Turbo e resumo são calculados; simulado e real nunca se misturam numa análise.
 - `quadros()` junta grandezas rápidas pela leitura mais próxima, no máximo a 0,5 s. Carga atrasada distorce o mapa.
 - Resposta do turbo não calcula com incerteza acima de ±0,4 s. O pedal é lido em ciclos alternados por causa disso.
-- Análises bloqueadas acima de 5 km/h. Launchers de resultado ficam fora da área bloqueável, senão a resposta se perde.
+- Análises e ajustes abrem também com o carro andando, para uso do carona (decisão do usuário). Não recriar o bloqueio.
 - Repositório público: nada de dado pessoal, log do carro ou APK. PR e merge a cada implementação.

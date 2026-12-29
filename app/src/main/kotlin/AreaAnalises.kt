@@ -2,7 +2,6 @@ package br.vrumeter.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,7 +25,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import br.vrumeter.nucleo.Acesso
 
 private enum class Secao(val rotulo: String) {
     TRAJETOS("TRAJETOS"), MAPA("MAPA"), CVT("CVT"), RESPOSTA("RESPOSTA"), CALOR("CALOR"), COMPARAR("COMPARAR"), AJUSTES("AJUSTES")
@@ -75,25 +73,6 @@ fun AreaAnalises(
                     }
                 }
             }
-        }
-    }
-}
-
-/** Tela no lugar das análises enquanto o carro anda ou não se sabe se anda. */
-@Composable
-fun Bloqueio(acesso: Acesso, aoVoltar: () -> Unit, aoConfirmar: () -> Unit, aoEstacionarSimulacao: (() -> Unit)?) {
-    Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
-        val semVelocidade = acesso == Acesso.SEM_VELOCIDADE
-        Rotulo(if (semVelocidade) "VELOCIDADE DESCONHECIDA" else "CARRO EM MOVIMENTO", 44.dp, cor = Cores.Texto)
-        Texto(
-            if (semVelocidade) "Sem saber a velocidade, o Vrumeter considera que o carro está andando."
-            else "Análises e ajustes abrem com o carro parado.",
-            Modifier.padding(vertical = 10.dp), 22.dp,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Botao("VOLTAR", aoTocar = aoVoltar)
-            if (semVelocidade) Botao("SOU PASSAGEIRO", aoTocar = aoConfirmar)
-            if (aoEstacionarSimulacao != null) Botao("ESTACIONAR SIMULAÇÃO", aoTocar = aoEstacionarSimulacao)
         }
     }
 }

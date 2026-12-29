@@ -163,16 +163,6 @@ class MotorSimulado(private val fases: List<Fase> = TRAJETO_SIMULADO, private va
         },
     )
 
-    /** O que o carro informaria estacionado, só com a ignição ligada. */
-    fun valorDesligado(pid: Pid): Double = when (pid) {
-        Pid.RPM, Pid.VELOCIDADE, Pid.CARGA, Pid.PEDAL -> 0.0
-        Pid.COLETOR, Pid.ATMOSFERICA -> ATM
-        Pid.BORBOLETA -> pid.quantizar(14.0)
-        Pid.AVANCO -> 0.0
-        Pid.VOLTAGEM -> pid.quantizar(12.4)
-        Pid.AGUA, Pid.AR_ADMISSAO, Pid.OLEO -> valor(pid)
-    }
-
     private fun seguir(atual: Double, alvo: Double, tauS: Double) = atual + (alvo - atual) * (1 - exp(-PASSO / tauS))
 
     private fun fracao(x: Double, de: Double, ate: Double) = ((x - de) / (ate - de)).coerceIn(0.0, 1.0)
