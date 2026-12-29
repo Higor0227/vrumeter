@@ -160,6 +160,12 @@ class AnalisesTest {
         assertTrue(r.eventos.single().tempoS in 0.9..1.6, "${r.eventos}")
     }
 
+    @Test fun `leitura no meio do curso nao aumenta a duvida`() {
+        // O pedal passa de 18% em 3,97 s e a pressão chega ao alvo em 5,16 s. Lido: 8, 23 e 71%.
+        val e = respostaTurbo(pisada { (8.0 + (it - 3_900) * 0.15).coerceIn(8.0, 71.0) }).eventos.single()
+        assertTrue(abs(e.tempoS - 1.19) <= e.incertezaS && e.incertezaS <= 0.3, "$e")
+    }
+
     @Test fun `pisada gradual nao vira tempo do turbo`() {
         val r = respostaTurbo(pisada { (8.0 + (it - 3_000) * 0.012).coerceIn(8.0, 48.0) })
         assertEquals(0, r.eventos.size + r.descartadasPorTaxa)
