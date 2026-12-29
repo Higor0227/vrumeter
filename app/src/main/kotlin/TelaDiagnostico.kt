@@ -93,7 +93,7 @@ fun TelaDiagnostico(central: Central, agoraMs: Long, aoPermitir: () -> Unit) {
         }
         aviso?.let { Texto(it, cor = Cores.Texto) }
         val d = diagnostico
-        if (d == null) Texto("Os dados desta tela são inventados pelo aplicativo. Para ler o carro, toque em TROCAR FONTE.", Modifier.padding(top = 12.dp), 20.dp)
+        if (d == null) Texto("Os dados são inventados pelo aplicativo. Para ler o carro, toque em TROCAR FONTE.", Modifier.padding(top = 12.dp), 20.dp)
         else {
             Situacao(d, agoraMs)
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(24.dp)) {
@@ -109,8 +109,8 @@ private fun Situacao(d: Diagnostico, agoraMs: Long) {
     Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Rotulo(d.etapa.rotulo, 26.dp, cor = if (d.etapa == Etapa.LENDO) Cores.Bom else Cores.Pressao)
         val espera = d.retomaEmMs?.let { ((it - agoraMs + 999) / 1000).coerceAtLeast(0) }
-        val partes = listOfNotNull(d.motivo?.replaceFirstChar { it.uppercase() }, espera?.let { "nova tentativa em $it s" })
-        Texto(partes.joinToString(", "), Modifier.weight(1f), 18.dp, Cores.Texto)
+        val partes = listOfNotNull(d.motivo?.replaceFirstChar { it.uppercase() }, espera?.let { "Nova tentativa em $it s" })
+        Texto(partes.joinToString(". "), Modifier.weight(1f), 18.dp, Cores.Texto)
     }
 }
 
@@ -120,8 +120,8 @@ private fun Resumo(d: Diagnostico, modifier: Modifier) = Column(modifier) {
     NumeroFixo(if (d.etapa == Etapa.LENDO) decimal(d.leiturasPorSegundo) else SEM_LEITURA, 48.dp)
     Texto("Adaptador: ${d.adaptador ?: SEM_LEITURA}", tamanho = 16.dp)
     if (d.recusados.isNotEmpty()) Texto("Ajustes recusados: ${d.recusados.joinToString { it.texto }}. A leitura segue sem eles.", tamanho = 16.dp)
-    if (d.falhas.isEmpty()) Texto("Nenhuma falha nesta ligação.", tamanho = 16.dp)
-    else for ((falha, vezes) in d.falhas.entries.sortedByDescending { it.value }) Texto("${falha.rotulo.replaceFirstChar { it.uppercase() }}: $vezes", tamanho = 16.dp)
+    if (d.falhas.isEmpty() && d.adaptador != null) Texto("Nenhuma falha nesta ligação.", tamanho = 16.dp)
+    for ((falha, vezes) in d.falhas.entries.sortedByDescending { it.value }) Texto("${falha.rotulo.replaceFirstChar { it.uppercase() }}: $vezes", tamanho = 16.dp)
 }
 
 @Composable

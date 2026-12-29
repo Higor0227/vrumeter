@@ -53,10 +53,12 @@ class FonteElm327(
 
     override val leituras: Flow<Leitura> = channelFlow {
         var quedas = 0
+        var motivo: String? = null
         try {
             while (true) {
-                etapa(Etapa.CONECTANDO)
-                val motivo = try {
+                // Mantém à vista por que a tentativa anterior falhou.
+                etapa(Etapa.CONECTANDO, motivo)
+                motivo = try {
                     conector.usar { canal -> Sessao(canal) { quedas = 0; send(it) }.executar() }
                     "a ligação terminou"
                 } catch (e: IOException) {
