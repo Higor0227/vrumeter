@@ -36,14 +36,15 @@ val TRAJETO_SIMULADO: List<Fase> = buildList {
     fase("RETOMADA", 9, 90, 1.0)
     fase("AVENIDA", 40, 45, 0.35)
     fase("MARCHA LENTA", 60, 0, 0.0)
-    add(Fase("MOTOR DESLIGADO", 8, 0.0, 0.0, ligado = false))
+    // Passa dos 2 minutos sem giro, então a gravação termina sozinha antes de recomeçar.
+    add(Fase("MOTOR DESLIGADO", 130, 0.0, 0.0, ligado = false))
 }
 
 /**
  * Modelo simplificado e determinístico de um 1.0 turbo com CVT. Serve para
  * desenvolver e testar; não foi calibrado com dados de um 208 real.
  */
-class MotorSimulado(private val fases: List<Fase> = TRAJETO_SIMULADO) {
+class MotorSimulado(private val fases: List<Fase> = TRAJETO_SIMULADO, private val variacao: Variacao = Variacao()) {
     // Conta passos inteiros: somar 0,02 acumularia erro e prenderia a troca de trecho.
     private var passos = 0
     val tempoS get() = passos / PASSOS_POR_S
@@ -53,7 +54,7 @@ class MotorSimulado(private val fases: List<Fase> = TRAJETO_SIMULADO) {
     private var coletor = ATM
     private var sopro = 0.0
     private var agua = 27.0
-    private var ar = 29.0
+    private var ar = variacao.ambienteC
 
     val duracaoS = fases.sumOf { it.duracaoS }
     val terminou get() = tempoS >= duracaoS
@@ -113,9 +114,9 @@ class MotorSimulado(private val fases: List<Fase> = TRAJETO_SIMULADO) {
             else -> ATM * (0.33 + 0.67 * (pedal / 0.42).coerceAtMost(1.0))
         }
         val alvoSopro = if (!ligado) 0.0 else {
-            SOPRO_MAX * fracao(pedal, 0.35, 0.85) * fracao(rpm, 1_300.0, 2_300.0) * (1 - 0.12 * fracao(rpm, 5_000.0, 6_300.0))
+            variacao.soproMaxKpa * fracao(pedal, 0.35, 0.85) * fracao(rpm, 1_300.0, 2_300.0) * (1 - 0.12 * fracao(rpm, 5_000.0, 6_300.0))
         }
-        sopro = seguir(sopro, alvoSopro, if (alvoSopro > sopro) 0.55 else 0.18)
+        sopro = seguir(sopro, alvoSopro, if (alvoSopro > sopro) variacao.tauSoproS else 0.18)
         coletor = seguir(coletor, aspirado + sopro, 0.10)
     }
 
@@ -142,7 +143,7 @@ class MotorSimulado(private val fases: List<Fase> = TRAJETO_SIMULADO) {
         val radiador = if (agua > 88) (agua - 88) * 0.12 * (0.4 + kmh / 70) else 0.0
         agua += (calor - radiador) * PASSO
         val cofre = fracao(agua, 27.0, 88.0) * 24 * exp(-kmh / 35)
-        ar = seguir(ar, 29 + cofre + sopro * 0.09, 22.0)
+        ar = seguir(ar, variacao.ambienteC + cofre + sopro * 0.09, 22.0)
     }
 
     fun valor(pid: Pid): Double = pid.quantizar(
@@ -161,6 +162,16 @@ class MotorSimulado(private val fases: List<Fase> = TRAJETO_SIMULADO) {
             Pid.VOLTAGEM -> if (rpm < 400) 12.4 else 14.1 + 0.15 * sin(tempoS / 13) - 0.3 * pedal
         },
     )
+
+    /** O que o carro informaria estacionado, só com a ignição ligada. */
+    fun valorDesligado(pid: Pid): Double = when (pid) {
+        Pid.RPM, Pid.VELOCIDADE, Pid.CARGA, Pid.PEDAL -> 0.0
+        Pid.COLETOR, Pid.ATMOSFERICA -> ATM
+        Pid.BORBOLETA -> pid.quantizar(14.0)
+        Pid.AVANCO -> 0.0
+        Pid.VOLTAGEM -> pid.quantizar(12.4)
+        Pid.AGUA, Pid.AR_ADMISSAO, Pid.OLEO -> valor(pid)
+    }
 
     private fun seguir(atual: Double, alvo: Double, tauS: Double) = atual + (alvo - atual) * (1 - exp(-PASSO / tauS))
 

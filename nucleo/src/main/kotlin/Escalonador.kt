@@ -6,13 +6,23 @@ package br.vrumeter.nucleo
  */
 class Escalonador(aceitos: Set<Pid>) {
     private val altas = aceitos.filter { it.prioridade == Prioridade.ALTA }
-    private val medias = aceitos.filter { it.prioridade == Prioridade.MEDIA }
-        // Com o pedal disponível, a borboleta só gastaria tempo de leitura.
-        .filterNot { it == Pid.BORBOLETA && Pid.PEDAL in aceitos }
+    private val medias: List<Pid>
     private val lentas = aceitos.filter { it.prioridade == Prioridade.BAIXA || it.prioridade == Prioridade.RARA }
     private val ultima = mutableMapOf<Pid, Long>()
     private val fila = ArrayDeque<Pid>()
     private var vezMedia = 0
+
+    init {
+        // Com o pedal disponível, a borboleta só gastaria tempo de leitura.
+        val acelerador = listOf(Pid.PEDAL, Pid.BORBOLETA).firstOrNull { it in aceitos }
+        val outras = aceitos.filter { it.prioridade == Prioridade.MEDIA && it != Pid.PEDAL && it != Pid.BORBOLETA }
+        // O acelerador entra um ciclo sim, um não: a resposta do turbo depende dessa taxa.
+        medias = when {
+            acelerador == null -> outras
+            outras.isEmpty() -> listOf(acelerador)
+            else -> outras.flatMap { listOf(acelerador, it) }
+        }
+    }
 
     fun proximo(agoraMs: Long): Pid? {
         if (fila.isEmpty()) montarCiclo(agoraMs)

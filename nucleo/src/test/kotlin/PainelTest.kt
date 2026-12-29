@@ -15,8 +15,10 @@ class PainelTest {
         assertNull(p.picoTurbo, "motor parado nao gera pico")
         p = p.com(Pid.RPM, 3000.0, 3).com(Pid.COLETOR, 194.0, 4).com(Pid.COLETOR, 120.0, 5)
         assertEquals(1.0, p.picoTurbo!!.valor, 1e-9)
-        assertEquals(4, p.picoTurbo?.instanteMs)
-        p = p.com(Pid.RPM, 0.0, 6).com(Pid.RPM, 900.0, 7)
+        assertEquals(4, p.picoTurbo.instanteMs)
+        p = p.com(Pid.RPM, 0.0, 6).com(Pid.RPM, 900.0, 60_000)
+        assertNotNull(p.picoTurbo, "parada curta continua o trajeto")
+        p = p.com(Pid.RPM, 0.0, 60_001).com(Pid.RPM, 900.0, 180_000)
         assertNull(p.picoTurbo)
     }
 

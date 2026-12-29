@@ -14,6 +14,7 @@ data class Painel(
     val faixaAr: Faixa? = null,
     /** Quando a água chegou à faixa ideal, tendo sido vista fria neste trajeto. */
     val aquecidoEmMs: Long? = null,
+    val ultimoGiroMs: Long? = null,
     val histTurbo: List<Ponto> = emptyList(),
     val histRpm: List<Ponto> = emptyList(),
     val histAcelerador: List<Ponto> = emptyList(),
@@ -31,7 +32,10 @@ data class Painel(
 
     fun aplicar(nova: Leitura, limites: Limites = Limites()): Painel {
         val rpmAntes = ultimas[Pid.RPM]
-        val base = if (nova.pid == Pid.RPM && nova.valor > 0 && rpmAntes?.valor == 0.0) novoTrajeto() else this
+        val girou = nova.pid == Pid.RPM && nova.valor > 0
+        // Mesmo critério do gravador: desligar por menos de 2 minutos não começa outro trajeto.
+        val trajetoNovo = girou && ultimoGiroMs != null && nova.instanteMs - ultimoGiroMs >= ESPERA_FIM_MS
+        val base = (if (trajetoNovo) novoTrajeto() else this).let { if (girou) it.copy(ultimoGiroMs = nova.instanteMs) else it }
         val comUltima = base.copy(
             ultimas = base.ultimas + (nova.pid to nova),
             referencia = atualizarReferencia(base.referencia, nova, rpmAntes),
